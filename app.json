@@ -39,6 +39,22 @@
           "image": "./assets/splash-icon.png",
           "backgroundColor": "#0075de"
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Kira uses the camera to read your receipts. Photos are read on this phone and never kept.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "15.5"
+          }
+        }
       ]
     ],
     "experiments": {

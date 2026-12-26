@@ -20,7 +20,11 @@ export function ExpenseRow({ expense }: { expense: Expense }) {
   // Merchant is the headline when known; otherwise the category carries the row.
   const title = expense.merchant || category?.name || 'Expense';
   // The category only repeats below the title when the merchant is the title.
-  const subtitle = [expense.merchant ? category?.name : null, expense.note]
+  const subtitle = [
+    expense.merchant ? category?.name : null,
+    expense.source === 'ocr' ? 'Scanned' : null,
+    expense.note,
+  ]
     .filter(Boolean)
     .join(' · ');
 

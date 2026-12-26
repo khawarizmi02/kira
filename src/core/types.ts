@@ -30,8 +30,7 @@ export interface Category {
 /**
  * How an Expense entered Kira. See CONTEXT.md § Capture source.
  *
- * v1 logs `manual` only; `ocr` (T9) and `recurring-confirmed` (T12) arrive with
- * their own capture flows.
+ * `recurring-confirmed` arrives with its own capture flow (T12).
  */
 export type CaptureSource = 'manual' | 'ocr' | 'recurring-confirmed';
 
