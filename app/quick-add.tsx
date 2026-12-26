@@ -1,6 +1,7 @@
 // QuickAdd (T3) — reachable from the center ＋ button on any tab. Logs a manual
 // Expense: keypad amount, category, optional merchant/note, and a date that may
-// be back-dated (defaults to today).
+// be back-dated (defaults to today). A recognised merchant pre-selects its
+// category, tagged "auto"; picking another one teaches Kira for next time (T8).
 //
 // Later tickets add the OCR and recurring capture paths alongside this one.
 
@@ -26,6 +27,7 @@ import { useTheme } from '../src/design/theme';
 import { useBudgets } from '../src/store/budgetContext';
 import { useCategories } from '../src/store/categoryContext';
 import { useExpenses } from '../src/store/expenseContext';
+import { useRules } from '../src/store/ruleContext';
 
 // Keypad digits accumulate as minor units up to the shared MAX_AMOUNT_MINOR
 // ceiling (RM 99,999.99). Capping input beats validating it after the fact: the
@@ -39,15 +41,22 @@ export default function QuickAddModal() {
   const router = useRouter();
   const { activeCategories } = useCategories();
   const { log, today } = useExpenses();
+  const { guess, learn } = useRules();
   const { viewAfter } = useBudgets();
   const { show } = useToast();
 
   const [amountMinor, setAmountMinor] = useState(0);
-  const [categoryId, setCategoryId] = useState<string | null>(null);
+  /** The category the user tapped; null while they leave it to the guess. */
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [merchant, setMerchant] = useState('');
   const [note, setNote] = useState('');
   const [day, setDay] = useState(today);
   const [showPicker, setShowPicker] = useState(false);
+
+  // Derived, not stored, so the guess tracks the merchant as it is typed and never
+  // overwrites a category the user picked themselves.
+  const guessedId = guess(merchant) ?? null;
+  const categoryId = pickedId ?? guessedId;
 
   const canSave = amountMinor > 0 && categoryId !== null;
   const dayLabel = useMemo(() => formatDayHeading(day, today), [day, today]);
@@ -68,6 +77,7 @@ export default function QuickAddModal() {
       return;
     }
     const expense = log({ amountMinor, categoryId, merchant, note, day, source: 'manual' });
+    learn(merchant, categoryId);
     // The state the save *landed* on, not the one it started from: `viewAfter`
     // counts the new expense that React hasn't re-rendered the providers with
     // yet. The push notification for a crossing is the AlertProvider's job —
@@ -166,14 +176,17 @@ export default function QuickAddModal() {
           <View style={styles.chips}>
             {activeCategories.map((category) => {
               const selected = category.id === categoryId;
+              const auto = selected && pickedId === null;
               const tint = categoryColor(category.color);
               return (
                 <Pressable
                   key={category.id}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={category.name}
-                  onPress={() => setCategoryId(category.id)}
+                  accessibilityLabel={
+                    auto ? `${category.name}, matched from the merchant` : category.name
+                  }
+                  onPress={() => setPickedId(category.id)}
                   style={[
                     styles.chip,
                     {
@@ -198,6 +211,22 @@ export default function QuickAddModal() {
                   >
                     {category.name}
                   </Text>
+                  {auto && (
+                    <Text
+                      style={[
+                        styles.autoTag,
+                        {
+                          borderColor: colors.onAccent,
+                          borderRadius: radius.pill,
+                          fontFamily: typography.fontFamily.medium,
+                          fontSize: typography.size.caption,
+                          color: colors.onAccent,
+                        },
+                      ]}
+                    >
+                      auto
+                    </Text>
+                  )}
                 </Pressable>
               );
             })}
@@ -318,6 +347,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
+  autoTag: { marginLeft: 6, paddingHorizontal: 6, borderWidth: 1 },
   input: { width: '100%' },
   keypad: { flexDirection: 'row', flexWrap: 'wrap' },
   key: {

@@ -6,12 +6,13 @@
 
 import type { Category, IdFactory } from './types';
 
-/** The seeded default category set, in display order. See CONTEXT.md § Category. */
-export const DEFAULT_CATEGORY_SEEDS: ReadonlyArray<{
-  name: string;
-  icon: string;
-  color: string;
-}> = [
+/**
+ * The seeded default category set, in display order. See CONTEXT.md § Category.
+ *
+ * Append-only: seeded Categorization rules find a user's category by its position
+ * here (see `rule.ts`), so reordering or removing a seed would misfile merchants.
+ */
+export const DEFAULT_CATEGORY_SEEDS = [
   { name: 'Groceries', icon: 'cart', color: 'categoryGreen' },
   { name: 'Dining', icon: 'utensils', color: 'categoryOrange' },
   { name: 'Transport', icon: 'car', color: 'categoryBlue' },
@@ -19,7 +20,10 @@ export const DEFAULT_CATEGORY_SEEDS: ReadonlyArray<{
   { name: 'Entertainment', icon: 'film', color: 'categoryPurple' },
   { name: 'Shopping', icon: 'bag', color: 'categoryPink' },
   { name: 'Other', icon: 'dots', color: 'categoryGray' },
-];
+] as const satisfies ReadonlyArray<{ name: string; icon: string; color: string }>;
+
+/** The name a default category is seeded under, before any rename. */
+export type CategorySeedName = (typeof DEFAULT_CATEGORY_SEEDS)[number]['name'];
 
 export class CategoryError extends Error {}
 
