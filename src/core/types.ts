@@ -100,5 +100,16 @@ export interface Budget {
   readonly capMinor: number;
 }
 
+/**
+ * A merchant → category mapping the user has taught Kira. See CONTEXT.md
+ * § Categorization rule. Seeded rules are not data: they ship inside `rule.ts`.
+ */
+export interface CategorizationRule {
+  /** The merchant in normalized form; at most one rule per merchant. */
+  readonly merchantKey: string;
+  /** The Category the user files this merchant under. */
+  readonly categoryId: string;
+}
+
 /** A factory for unique ids, injected so the core stays free of randomness. */
 export type IdFactory = () => string;

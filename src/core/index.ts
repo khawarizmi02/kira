@@ -6,6 +6,7 @@
 
 export type {
   Budget,
+  CategorizationRule,
   Category,
   CaptureSource,
   Cycle,
@@ -28,6 +29,8 @@ export {
   activeCategories,
   findCategory,
 } from './category';
+
+export { guessCategory, learnCategory } from './rule';
 
 export type { DayGroup } from './expense';
 
@@ -92,4 +95,4 @@ export { toLocalDay, fromLocalDay, addDays } from './day';
 export { MAX_AMOUNT_MINOR, MINOR_UNITS_PER_MAJOR } from './money';
 
 /** Semantic version of the core public API. */
-export const CORE_VERSION = '0.6.0';
+export const CORE_VERSION = '0.7.0';
