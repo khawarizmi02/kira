@@ -1,8 +1,9 @@
-// Calendar day picker for back-dating an expense or No-Spend Day.
+// Calendar day picker, for back-dating an expense or No-Spend Day and for choosing
+// when a subscription is next charged.
 //
 // Hand-rolled rather than a native date-picker module so it renders identically
-// on both platforms and inside Expo Go (see ADR-0005), and so the "no future
-// days" rule is enforced in the grid itself rather than fought after the fact.
+// on both platforms and inside Expo Go (see ADR-0005), and so which
+// days may be chosen is enforced in the grid itself rather than fought after the fact.
 
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -30,18 +31,22 @@ function monthGrid(month: Date): (LocalDay | null)[] {
 export interface DayPickerProps {
   /** The currently chosen day. */
   value: LocalDay;
-  /** The latest selectable day — days after it are disabled (no future spend). */
+  /** The latest selectable day — today wherever future spend can't be logged. */
   maxDay: LocalDay;
+  /** The earliest selectable day, when choosing a day ahead rather than a past one. */
+  minDay?: LocalDay;
   onChange: (day: LocalDay) => void;
 }
 
-export function DayPicker({ value, maxDay, onChange }: DayPickerProps) {
+export function DayPicker({ value, maxDay, minDay, onChange }: DayPickerProps) {
   const { colors, radius, spacing, typography } = useTheme();
   const [month, setMonth] = useState(() => fromLocalDay(value));
 
   const cells = monthGrid(month);
   // Stepping forward past the max day's month would show nothing selectable.
   const canGoForward = toLocalDay(month).slice(0, 7) < maxDay.slice(0, 7);
+
+  const canGoBack = !minDay || toLocalDay(month).slice(0, 7) > minDay.slice(0, 7);
 
   const stepMonth = (delta: number) =>
     setMonth(new Date(month.getFullYear(), month.getMonth() + delta, 1));
@@ -52,10 +57,16 @@ export function DayPicker({ value, maxDay, onChange }: DayPickerProps) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Previous month"
+          accessibilityState={{ disabled: !canGoBack }}
+          disabled={!canGoBack}
           onPress={() => stepMonth(-1)}
           hitSlop={8}
         >
-          <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
+          <Ionicons
+            name="chevron-back"
+            size={20}
+            color={canGoBack ? colors.textPrimary : colors.textMuted}
+          />
         </Pressable>
         <Text
           style={{
@@ -102,7 +113,7 @@ export function DayPicker({ value, maxDay, onChange }: DayPickerProps) {
             return <View key={`blank-${index}`} style={styles.cell} />;
           }
           const selected = day === value;
-          const disabled = day > maxDay;
+          const disabled = day > maxDay || (minDay !== undefined && day < minDay);
           return (
             <Pressable
               key={day}
@@ -140,33 +151,36 @@ export function DayPicker({ value, maxDay, onChange }: DayPickerProps) {
         })}
       </View>
 
-      <View style={styles.shortcuts}>
-        {/* `formatDayHeading` owns the "Today"/"Yesterday" wording. */}
-        {[maxDay, addDays(maxDay, -1)].map((shortcutDay) => (
-          <Pressable
-            key={shortcutDay}
-            accessibilityRole="button"
-            onPress={() => {
-              setMonth(fromLocalDay(shortcutDay));
-              onChange(shortcutDay);
-            }}
-            style={[
-              styles.shortcut,
-              { borderColor: colors.border, borderRadius: radius.pill },
-            ]}
-          >
-            <Text
-              style={{
-                fontFamily: typography.fontFamily.medium,
-                fontSize: typography.size.caption,
-                color: colors.textSecondary,
+      {/* Shortcuts to the latest days, which only suit looking back. */}
+      {!minDay && (
+        <View style={styles.shortcuts}>
+          {/* `formatDayHeading` owns the "Today"/"Yesterday" wording. */}
+          {[maxDay, addDays(maxDay, -1)].map((shortcutDay) => (
+            <Pressable
+              key={shortcutDay}
+              accessibilityRole="button"
+              onPress={() => {
+                setMonth(fromLocalDay(shortcutDay));
+                onChange(shortcutDay);
               }}
+              style={[
+                styles.shortcut,
+                { borderColor: colors.border, borderRadius: radius.pill },
+              ]}
             >
-              {formatDayHeading(shortcutDay, maxDay)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+              <Text
+                style={{
+                  fontFamily: typography.fontFamily.medium,
+                  fontSize: typography.size.caption,
+                  color: colors.textSecondary,
+                }}
+              >
+                {formatDayHeading(shortcutDay, maxDay)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
     </View>
   );
 }

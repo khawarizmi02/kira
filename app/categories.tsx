@@ -34,6 +34,14 @@ function CategoryRow({ category }: { category: Category }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(category.name);
 
+  // A cleared name keeps the old one: `core` rejects a blank rename.
+  const finishRename = () => {
+    const name = draft.trim() || category.name;
+    rename(category.id, name);
+    setDraft(name);
+    setEditing(false);
+  };
+
   return (
     <View
       style={[
@@ -55,14 +63,8 @@ function CategoryRow({ category }: { category: Category }) {
           value={draft}
           onChangeText={setDraft}
           autoFocus
-          onSubmitEditing={() => {
-            rename(category.id, draft);
-            setEditing(false);
-          }}
-          onBlur={() => {
-            rename(category.id, draft.trim() || category.name);
-            setEditing(false);
-          }}
+          onSubmitEditing={finishRename}
+          onBlur={finishRename}
           style={[
             styles.name,
             { color: colors.textPrimary, fontFamily: typography.fontFamily.medium },

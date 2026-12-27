@@ -9,11 +9,13 @@ import {
   fromLocalDay,
   safePerDay,
   type Alert,
+  type Cadence,
   type CategoryBudget,
   type Cycle,
   type DayClosure,
   type Forecast,
   type LocalDay,
+  type RecurringExpense,
   type SaveFeedback,
   type Streak,
 } from '../core';
@@ -262,6 +264,37 @@ export function formatAlertNotification(alert: Alert): { title: string; body: st
     title: `${alert.category.name} at ${formatPercent(alert.percent)}`,
     body: `${spendOfCap}. ${formatMoney(alert.capMinor - alert.spentMinor)} left this Cycle.`,
   };
+}
+
+/** Each cadence's name, in the order they are offered. */
+export const CADENCE_NAMES: Record<Cadence, string> = {
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+  yearly: 'Yearly',
+};
+
+/**
+ * What a recurring expense asks when it comes due (T12). "≈" because it is a
+ * prediction: nothing has been logged (ADR-0003).
+ */
+export function formatRecurringPrompt({ amountMinor }: RecurringExpense): string {
+  return `≈${formatMoney(amountMinor)} due — log it?`;
+}
+
+/** How often a recurring expense repeats and when it is next expected. */
+export function formatRecurringStatus(
+  { cadence, status, day }: RecurringExpense,
+  today: LocalDay,
+): string {
+  const name = CADENCE_NAMES[cadence];
+  switch (status) {
+    case 'upcoming':
+      return `${name} · next ${formatDay(day, today)}`;
+    case 'due':
+      return `${name} · due ${formatDay(day, today)}`;
+    case 'expired':
+      return `${name} · not logged lately. Still active?`;
+  }
 }
 
 /** What to check on a scanned receipt before saving — above all, what couldn't be read (T9). */

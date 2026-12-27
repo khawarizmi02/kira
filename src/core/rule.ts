@@ -132,7 +132,7 @@ const SEEDED_RULES = SEEDED_MERCHANTS.flatMap(({ category, merchants }) =>
  * name was typed, not who was paid. Apostrophes and trademark signs vanish
  * ("McDonald's" is one word); other punctuation separates words. Letters of every script are kept.
  */
-function merchantKey(merchant: string): string {
+export function merchantKey(merchant: string): string {
   return merchant
     // Before NFKC, which would spell ™ out as the letters "TM".
     .replace(/[®™©'’‘`\u200b]/g, '')
@@ -140,6 +140,11 @@ function merchantKey(merchant: string): string {
     .toLowerCase()
     .replace(/[\s!-/:-@[-_{-~–—·•“”„]+/g, ' ')
     .trim();
+}
+
+/** Whether this names a merchant at all, rather than being blank or punctuation. */
+export function namesMerchant(merchant: string): boolean {
+  return merchantKey(merchant) !== '';
 }
 
 /** Whether `phrase` appears in `key` as whole words. */
