@@ -63,6 +63,7 @@ export {
   BudgetError,
   findBudget,
   setCap,
+  setCaps,
   clearCap,
   safePerDay,
   categoryBudgets,

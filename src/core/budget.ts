@@ -159,6 +159,22 @@ export function clearCap(budgets: readonly Budget[], categoryId: string): Budget
 }
 
 /**
+ * Set several caps at once, keyed by category id, as a form that edits them
+ * together saves them. An amount of zero is a field left blank and clears that
+ * category's cap; categories not named keep whatever they had.
+ */
+export function setCaps(
+  budgets: readonly Budget[],
+  capsMinor: Readonly<Record<string, number>>,
+): Budget[] {
+  return Object.entries(capsMinor).reduce<Budget[]>(
+    (next, [categoryId, capMinor]) =>
+      capMinor === 0 ? clearCap(next, categoryId) : setCap(next, categoryId, capMinor),
+    [...budgets],
+  );
+}
+
+/**
  * What can still be spent per remaining day without going over — the pace
  * figure on Insights and in a category's pace sentence.
  *
