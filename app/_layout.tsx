@@ -69,6 +69,10 @@ function RootStack() {
           name="quick-add"
           options={{ presentation: 'modal' }}
         />
+        <Stack.Screen
+          name="refund"
+          options={{ presentation: 'modal' }}
+        />
         {/* A plain screen, not a modal: on iOS a modal would cover the toast that
             each receipt in a batch is saved with. */}
         <Stack.Screen name="scan" />

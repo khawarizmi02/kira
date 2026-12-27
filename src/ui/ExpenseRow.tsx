@@ -1,29 +1,33 @@
-// One logged expense as a list row — shared by Home's recent list and History.
+// One logged entry as a list row — shared by Home's recent list, History and
+// category detail. A Refund reads as a minus, matching what it does to the totals
+// printed around it.
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { findCategory, type Expense } from '../core';
+import { findCategory, isRefund, spendOf, type Entry } from '../core';
 import { useTheme } from '../design/theme';
 import { useCategories } from '../store/categoryContext';
 import { ioniconFor } from './categoryIcon';
 import { formatMoney } from './format';
 
-export function ExpenseRow({ expense }: { expense: Expense }) {
+export function ExpenseRow({ entry }: { entry: Entry }) {
   const { colors, spacing, typography, radius, categoryColor } = useTheme();
   const { categories } = useCategories();
 
-  // Resolved from the full list, archived included: a past expense keeps its
+  // Resolved from the full list, archived included: a past entry keeps its
   // category even after the user archives it (see CONTEXT.md § Category).
-  const category = findCategory(categories, expense.categoryId);
+  const category = findCategory(categories, entry.categoryId);
   const tint = category ? categoryColor(category.color) : colors.textMuted;
+  const refund = isRefund(entry);
+  const merchant = refund ? '' : entry.merchant;
   // Merchant is the headline when known; otherwise the category carries the row.
-  const title = expense.merchant || category?.name || 'Expense';
+  const title = merchant || category?.name || (refund ? 'Refund' : 'Expense');
   // The category only repeats below the title when the merchant is the title.
   const subtitle = [
-    expense.merchant ? category?.name : null,
-    expense.source === 'ocr' ? 'Scanned' : null,
-    expense.note,
+    merchant ? category?.name : null,
+    refund ? 'Refund' : entry.source === 'ocr' ? 'Scanned' : null,
+    entry.note,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -68,10 +72,10 @@ export function ExpenseRow({ expense }: { expense: Expense }) {
         style={{
           fontFamily: typography.fontFamily.semibold,
           fontSize: typography.size.body,
-          color: colors.textPrimary,
+          color: refund ? colors.success : colors.textPrimary,
         }}
       >
-        {formatMoney(expense.amountMinor)}
+        {formatMoney(spendOf(entry))}
       </Text>
     </View>
   );

@@ -167,7 +167,7 @@ export default function HomeScreen() {
           {recent.length === 0 ? (
             <EmptyExpenses />
           ) : (
-            <ExpenseList expenses={recent} />
+            <ExpenseList entries={recent} />
           )}
         </ScrollView>
       </SafeAreaView>

@@ -1,4 +1,4 @@
-// History (T3): every logged expense, grouped by day with a per-day total,
+// History (T3): every logged Expense and Refund, grouped by day with a per-day total,
 // newest day first.
 
 import React from 'react';
@@ -65,7 +65,7 @@ export default function HistoryScreen() {
                 </View>
 
                 <View style={{ marginTop: spacing.xs }}>
-                  <ExpenseList expenses={group.expenses} />
+                  <ExpenseList entries={group.entries} />
                 </View>
               </View>
             ))

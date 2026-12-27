@@ -174,10 +174,13 @@ export function formatForecastHint(forecast: Forecast): string {
  *
  * The streak-extended line joins these when there is a Streak to extend (T11).
  */
-export function formatSaveFeedback(feedback: SaveFeedback): string {
+export function formatSaveFeedback(
+  feedback: SaveFeedback,
+  kind: 'expense' | 'refund' = 'expense',
+): string {
   switch (feedback.kind) {
     case 'saved':
-      return 'Expense saved.';
+      return kind === 'refund' ? 'Refund saved.' : 'Expense saved.';
     case 'on-track':
       return `Saved — ${feedback.category.name} at ${formatPercent(feedback.percent)} of its cap.`;
     case 'at-threshold':

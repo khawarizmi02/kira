@@ -48,6 +48,11 @@ A refund is a **standalone category credit** — amount, category, date, note. I
 does not point at the Expense it undoes; Kira does not track "was this purchase
 ever refunded?"
 
+## Entry
+
+Anything the user logs: an Expense or a Refund. Entries are listed together in
+the order they were logged, and a spend total is its Expenses less its Refunds.
+
 ## Cycle
 
 The recurring budget window. There is **one global Cycle** for the whole app,

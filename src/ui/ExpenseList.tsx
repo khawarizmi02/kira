@@ -1,9 +1,10 @@
-// The surface expenses are listed on, shared by Home's recent list and each of
-// History's day groups, plus the one empty state both screens show.
+// The surface logged entries — Expenses and Refunds — are listed on, shared by
+// Home's recent list, each of History's day groups and category detail, plus the
+// one empty state they all show.
 
 import React from 'react';
 import { Text, View } from 'react-native';
-import type { Expense } from '../core';
+import type { Entry } from '../core';
 import { useTheme } from '../design/theme';
 import { ExpenseRow } from './ExpenseRow';
 
@@ -23,8 +24,8 @@ export function EmptyExpenses() {
   );
 }
 
-/** A rounded card holding one run of expense rows. */
-export function ExpenseList({ expenses }: { expenses: readonly Expense[] }) {
+/** A rounded card holding one run of rows. */
+export function ExpenseList({ entries }: { entries: readonly Entry[] }) {
   const { colors, radius, spacing } = useTheme();
   return (
     <View
@@ -35,8 +36,8 @@ export function ExpenseList({ expenses }: { expenses: readonly Expense[] }) {
         paddingVertical: spacing.xs,
       }}
     >
-      {expenses.map((expense) => (
-        <ExpenseRow key={expense.id} expense={expense} />
+      {entries.map((entry) => (
+        <ExpenseRow key={entry.id} entry={entry} />
       ))}
     </View>
   );

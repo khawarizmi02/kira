@@ -26,7 +26,7 @@ import {
   type Budget,
   type BudgetSummary,
   type CategoryBudget,
-  type Expense,
+  type Entry,
   type Forecast,
 } from '../core';
 import { BudgetRepository } from './budgetRepository';
@@ -57,14 +57,14 @@ interface BudgetContextValue {
   /** One category's position, or undefined if it isn't an active category. */
   viewFor: (categoryId: string) => CategoryBudget | undefined;
   /**
-   * One category's position with `extra` expenses also counted — what a save
-   * has just landed on, before the new expense has made it through state.
+   * One category's position with `extra` entries also counted — what a save
+   * has just landed on, before the new entry has made it through state.
    *
    * A save screen needs to say where it left the user *now*, and React hasn't
    * re-rendered this provider yet at that moment. Composing the extras here
    * rather than in the screen keeps every number coming from one place.
    */
-  viewAfter: (categoryId: string, extra: readonly Expense[]) => CategoryBudget | undefined;
+  viewAfter: (categoryId: string, extra: readonly Entry[]) => CategoryBudget | undefined;
   /** The cap on a category in minor units, or null when tracked-only. */
   capFor: (categoryId: string) => number | null;
   /** Set or change a category's cap. */
@@ -78,7 +78,7 @@ const BudgetContext = createContext<BudgetContextValue | null>(null);
 export function BudgetProvider({ children }: { children: React.ReactNode }) {
   const { ready: storeReady, store } = useStore();
   const { categories } = useCategories();
-  const { expenses } = useExpenses();
+  const { entries } = useExpenses();
   const { cycle, today } = useSettings();
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [ready, setReady] = useState(false);
@@ -103,7 +103,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       repoRef.current?.save(next);
     };
 
-    const views = categoryBudgets(categories, budgets, expenses, cycle);
+    const views = categoryBudgets(categories, budgets, entries, cycle);
     const pick = (list: readonly CategoryBudget[], categoryId: string) =>
       list.find((v) => v.category.id === categoryId);
     // Derived once for the whole Cycle rather than per screen, so Home's single
@@ -120,12 +120,12 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       forecastFor: (categoryId) => forecasts.find((f) => f.category.id === categoryId),
       viewFor: (categoryId) => pick(views, categoryId),
       viewAfter: (categoryId, extra) =>
-        pick(categoryBudgets(categories, budgets, [...expenses, ...extra], cycle), categoryId),
+        pick(categoryBudgets(categories, budgets, [...entries, ...extra], cycle), categoryId),
       capFor: (categoryId) => findBudget(budgets, categoryId)?.capMinor ?? null,
       setCap: (categoryId, capMinor) => commit(coreSetCap(budgets, categoryId, capMinor)),
       clearCap: (categoryId) => commit(coreClearCap(budgets, categoryId)),
     };
-  }, [budgets, categories, expenses, cycle, today, ready]);
+  }, [budgets, categories, entries, cycle, today, ready]);
 
   return <BudgetContext.Provider value={value}>{children}</BudgetContext.Provider>;
 }

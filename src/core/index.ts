@@ -10,9 +10,12 @@ export type {
   Category,
   CaptureSource,
   Cycle,
+  Entry,
   Expense,
   ExpenseInput,
   IdFactory,
+  Refund,
+  RefundInput,
 } from './types';
 
 export type { LocalDay } from './day';
@@ -37,12 +40,15 @@ export type { DayGroup } from './expense';
 export {
   ExpenseError,
   addExpense,
+  addRefund,
+  isRefund,
+  spendOf,
   spentOn,
   spentInCycle,
   spentInCycleByCategory,
-  expensesInCycleByCategory,
+  entriesInCycleByCategory,
   groupByDay,
-  recentExpenses,
+  recentEntries,
 } from './expense';
 
 export type {
@@ -95,4 +101,4 @@ export { toLocalDay, fromLocalDay, addDays } from './day';
 export { MAX_AMOUNT_MINOR, MINOR_UNITS_PER_MAJOR } from './money';
 
 /** Semantic version of the core public API. */
-export const CORE_VERSION = '0.7.0';
+export const CORE_VERSION = '0.8.0';

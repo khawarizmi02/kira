@@ -14,7 +14,7 @@ import { activeCategories } from './category';
 import { daysRemaining as cycleDaysRemaining } from './cycle';
 import { spentInCycleByCategory } from './expense';
 import type { LocalDay } from './day';
-import type { Budget, Category, Cycle, Expense } from './types';
+import type { Budget, Category, Cycle, Entry } from './types';
 
 export class BudgetError extends Error {}
 
@@ -22,7 +22,10 @@ export class BudgetError extends Error {}
 interface CategoryBudgetBase {
   /** The category itself, so callers render a row without a second lookup. */
   readonly category: Category;
-  /** Spent against this category inside the Cycle, in minor units. */
+  /**
+   * Spent against this category inside the Cycle, in minor units; negative when
+   * refunds exceed purchases (ADR-0004).
+   */
   readonly spentMinor: number;
 }
 
@@ -174,10 +177,10 @@ export function safePerDay(remainingMinor: number, daysRemaining: number): numbe
 function categoryBudgetFor(
   category: Category,
   budgets: readonly Budget[],
-  expenses: readonly Expense[],
+  entries: readonly Entry[],
   cycle: Cycle,
 ): CategoryBudget {
-  const spentMinor = spentInCycleByCategory(expenses, cycle, category.id);
+  const spentMinor = spentInCycleByCategory(entries, cycle, category.id);
   const budget = findBudget(budgets, category.id);
 
   if (!budget) {
@@ -206,11 +209,11 @@ function categoryBudgetFor(
 export function categoryBudgets(
   categories: readonly Category[],
   budgets: readonly Budget[],
-  expenses: readonly Expense[],
+  entries: readonly Entry[],
   cycle: Cycle,
 ): CategoryBudget[] {
   return activeCategories(categories).map((category) =>
-    categoryBudgetFor(category, budgets, expenses, cycle),
+    categoryBudgetFor(category, budgets, entries, cycle),
   );
 }
 
