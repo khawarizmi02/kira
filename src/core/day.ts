@@ -55,6 +55,31 @@ export function addDays(day: LocalDay, delta: number): LocalDay {
   return toLocalDay(date);
 }
 
+/** How many days `month` (0-indexed, as `Date` counts them) has in `year`. */
+export function daysInMonth(year: number, month: number): number {
+  // Day 0 of the next month is the last day of this one.
+  return new Date(year, month + 1, 0).getDate();
+}
+
+/**
+ * The day `delta` months from `day`, clamped back to the month's last day where
+ * the date doesn't exist (31 Jan + 1 → 28 Feb).
+ */
+export function addMonths(day: LocalDay, delta: number): LocalDay {
+  const date = fromLocalDay(day);
+  const month = new Date(date.getFullYear(), date.getMonth() + delta, 1);
+  month.setDate(Math.min(date.getDate(), daysInMonth(month.getFullYear(), month.getMonth())));
+  return toLocalDay(month);
+}
+
+/** Whole days between two days; `daysBetween(d, d)` is 0. */
+export function daysBetween(from: LocalDay, to: LocalDay): number {
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  // Round rather than floor: a DST shift inside the span makes the difference
+  // an hour short of a whole number of days.
+  return Math.round((fromLocalDay(to).getTime() - fromLocalDay(from).getTime()) / MS_PER_DAY);
+}
+
 /**
  * Compare two days chronologically. `YYYY-MM-DD` is fixed-width and
  * zero-padded, so lexicographic order is already calendar order.

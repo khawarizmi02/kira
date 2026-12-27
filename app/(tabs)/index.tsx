@@ -1,5 +1,5 @@
-// Home (T3, T4, T5, T11): what was spent this Cycle and today, whether the Streak is
-// safe, the budgets closest to their cap, and what was logged most recently.
+// Home (T3, T4, T5, T11, T12): what was spent this Cycle and today, whether the Streak
+// is safe, what recurring expenses are due, the budgets closest to their cap, and what was logged most recently.
 //
 // The headline number is Cycle-scoped, never a calendar month (ADR-0001): it
 // spans the user's payday-to-payday window and is labelled with that window's
@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GradientBackground } from '../../src/ui/GradientBackground';
 import { BudgetList } from '../../src/ui/BudgetList';
 import { ForecastNudge } from '../../src/ui/ForecastNudge';
+import { RecurringPrompt } from '../../src/ui/RecurringPrompt';
 import { StreakCard } from '../../src/ui/StreakCard';
 import { useOpenCategory } from '../../src/ui/openCategory';
 import { EmptyExpenses, ExpenseList } from '../../src/ui/ExpenseList';
@@ -19,6 +20,7 @@ import { formatCycleRange, formatDaysRemaining, formatMoney } from '../../src/ui
 import { useTheme } from '../../src/design/theme';
 import { useBudgets } from '../../src/store/budgetContext';
 import { useExpenses } from '../../src/store/expenseContext';
+import { useRecurring } from '../../src/store/recurringContext';
 import { useSettings } from '../../src/store/settingsContext';
 
 export default function HomeScreen() {
@@ -26,6 +28,8 @@ export default function HomeScreen() {
   const { spentOn, spentInCycle, recent, today } = useExpenses();
   const { cycle, daysRemaining } = useSettings();
   const { top, forecasts } = useBudgets();
+  const { recurring } = useRecurring();
+  const due = recurring.filter((r) => r.status === 'due');
   const openCategory = useOpenCategory();
   // Home carries the single worst projection only — the full set is on Insights.
   // One nudge is a prompt to act; a stack of them on the first screen of the app
@@ -130,6 +134,14 @@ export default function HomeScreen() {
           <View style={{ marginTop: spacing.lg }}>
             <StreakCard />
           </View>
+
+          {due.length > 0 && (
+            <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
+              {due.map((item) => (
+                <RecurringPrompt key={item.id} recurring={item} />
+              ))}
+            </View>
+          )}
 
           {worstForecast && (
             <View style={{ marginTop: spacing.lg }}>

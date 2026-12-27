@@ -12,21 +12,18 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { MAX_AMOUNT_MINOR } from '../../src/core';
+import { AmountField } from '../../src/ui/AmountField';
 import { GradientBackground } from '../../src/ui/GradientBackground';
 import { BudgetBar, budgetTone } from '../../src/ui/BudgetRow';
 import { ioniconFor } from '../../src/ui/categoryIcon';
 import { EmptyExpenses, ExpenseList } from '../../src/ui/ExpenseList';
 import { ForecastNudge } from '../../src/ui/ForecastNudge';
 import {
-  CURRENCY_SYMBOL,
-  formatAmount,
   formatCycleRange,
   formatMoney,
   formatPaceSentence,
@@ -36,21 +33,6 @@ import { useTheme } from '../../src/design/theme';
 import { useBudgets } from '../../src/store/budgetContext';
 import { useExpenses } from '../../src/store/expenseContext';
 import { useSettings } from '../../src/store/settingsContext';
-
-/**
- * The cap the user is typing, as whole minor units.
- *
- * Digits are *accumulated*, never parsed out of a decimal string: typing 2‑5‑0
- * walks 2 → 25 → 250 sen, so no fractional ringgit ever exists to be rounded
- * (ADR-0006). It is the same accumulation QuickAdd's keypad does, driven by a
- * plain field instead of a grid of keys.
- */
-function accumulate(text: string, current: number): number {
-  const digits = text.replace(/\D/g, '');
-  const next = Number(digits);
-  // Past the ceiling the extra digit simply doesn't register, as in QuickAdd.
-  return Number.isSafeInteger(next) && next <= MAX_AMOUNT_MINOR ? next : current;
-}
 
 /** Set, change or clear this category's cap. */
 function CapEditor({ categoryId, capMinor }: { categoryId: string; capMinor: number | null }) {
@@ -78,35 +60,12 @@ function CapEditor({ categoryId, capMinor }: { categoryId: string; capMinor: num
       </Text>
 
       <View style={[styles.capRow, { gap: spacing.sm }]}>
-        <View
-          style={[
-            styles.capField,
-            { backgroundColor: colors.surface, borderRadius: radius.md, gap: spacing.xs },
-          ]}
-        >
-          <Text
-            style={{
-              fontFamily: typography.fontFamily.medium,
-              fontSize: typography.size.body,
-              color: colors.textMuted,
-            }}
-          >
-            {CURRENCY_SYMBOL}
-          </Text>
-          <TextInput
-            value={draftMinor === 0 ? '' : formatAmount(draftMinor)}
-            onChangeText={(text) => setDraftMinor((current) => accumulate(text, current))}
-            onSubmitEditing={save}
-            keyboardType="number-pad"
-            placeholder="0.00"
-            placeholderTextColor={colors.textMuted}
-            accessibilityLabel="Cap amount"
-            style={{
-              flex: 1,
-              fontFamily: typography.fontFamily.medium,
-              fontSize: typography.size.label,
-              color: colors.textPrimary,
-            }}
+        <View style={styles.fill}>
+          <AmountField
+            valueMinor={draftMinor}
+            label="Cap amount"
+            onChange={setDraftMinor}
+            onSubmit={save}
           />
         </View>
 
@@ -380,12 +339,5 @@ const styles = StyleSheet.create({
   headline: { flexDirection: 'row', alignItems: 'center' },
   icon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   capRow: { flexDirection: 'row', alignItems: 'center' },
-  capField: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
   capButton: { height: 48, alignItems: 'center', justifyContent: 'center' },
 });

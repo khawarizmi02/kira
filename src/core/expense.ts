@@ -67,6 +67,7 @@ export function addExpense<E extends Entry>(
     note: input.note?.trim() ?? '',
     day: validateDay(input.day),
     source: input.source ?? 'manual',
+    ...(input.confirms && { confirms: input.confirms }),
   };
   return [...entries, expense];
 }

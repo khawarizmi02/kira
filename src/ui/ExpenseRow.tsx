@@ -5,11 +5,18 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { findCategory, isRefund, spendOf, type Entry } from '../core';
+import { findCategory, isRefund, spendOf, type CaptureSource, type Entry } from '../core';
 import { useTheme } from '../design/theme';
 import { useCategories } from '../store/categoryContext';
 import { ioniconFor } from './categoryIcon';
 import { formatMoney } from './format';
+
+/** How a captured Expense is tagged; a manual one needs no tag. */
+const SOURCE_TAGS: Record<CaptureSource, string | null> = {
+  manual: null,
+  ocr: 'Scanned',
+  'recurring-confirmed': 'Recurring',
+};
 
 export function ExpenseRow({ entry }: { entry: Entry }) {
   const { colors, spacing, typography, radius, categoryColor } = useTheme();
@@ -26,7 +33,7 @@ export function ExpenseRow({ entry }: { entry: Entry }) {
   // The category only repeats below the title when the merchant is the title.
   const subtitle = [
     merchant ? category?.name : null,
-    refund ? 'Refund' : entry.source === 'ocr' ? 'Scanned' : null,
+    refund ? 'Refund' : SOURCE_TAGS[entry.source],
     entry.note,
   ]
     .filter(Boolean)

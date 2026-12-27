@@ -27,12 +27,18 @@ export interface Category {
   readonly seeded: boolean;
 }
 
-/**
- * How an Expense entered Kira. See CONTEXT.md § Capture source.
- *
- * `recurring-confirmed` arrives with its own capture flow (T12).
- */
+/** How an Expense entered Kira. See CONTEXT.md § Capture source. */
 export type CaptureSource = 'manual' | 'ocr' | 'recurring-confirmed';
+
+/**
+ * Which recurring prompt an Expense answered. The user may change the amount and
+ * the date while confirming, so neither says which prompt it was.
+ */
+export interface ConfirmedPrompt {
+  readonly recurringId: string;
+  /** The day the prompt was for. */
+  readonly day: LocalDay;
+}
 
 /**
  * A record of money going **out** — always single-signed. The central entity of
@@ -54,6 +60,8 @@ export interface Expense {
   /** The device-local calendar day the spending happened on. */
   readonly day: LocalDay;
   readonly source: CaptureSource;
+  /** Present only on a `recurring-confirmed` Expense. */
+  readonly confirms?: ConfirmedPrompt;
 }
 
 /** What a caller supplies to log an Expense; the core fills in id and defaults. */
@@ -65,6 +73,7 @@ export interface ExpenseInput {
   readonly note?: string;
   /** Defaults to `manual`. */
   readonly source?: CaptureSource;
+  readonly confirms?: ConfirmedPrompt;
 }
 
 /**

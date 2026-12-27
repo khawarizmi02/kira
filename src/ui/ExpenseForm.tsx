@@ -1,7 +1,8 @@
 // The form every logging path ends in: keypad amount, category, optional
 // merchant/note, and a date that may be back-dated. QuickAdd opens it empty (T3);
 // Scan opens it with what the receipt said, for the user to confirm (T9);
-// Refund reuses it without a merchant, since a Refund has none (T10).
+// Refund reuses it without a merchant, since a Refund has none (T10); a recurring
+// prompt opens it to change what is about to be logged (T12).
 //
 // A recognised merchant pre-selects its category, tagged "auto"; picking another
 // one teaches Kira for next time (T8). Nothing is logged until Save is tapped.
@@ -19,23 +20,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
   MAX_AMOUNT_MINOR,
-  saveFeedback,
   type CaptureSource,
-  type Entry,
+  type ConfirmedPrompt,
   type LocalDay,
 } from '../core';
 import { GradientBackground } from './GradientBackground';
+import { CategoryChips } from './CategoryChips';
 import { DayPicker } from './DayPicker';
 import { RoundButton } from './RoundButton';
-import { toneFor, useToast } from './Toast';
-import { ioniconFor } from './categoryIcon';
-import { formatDayHeading, formatMoney, formatSaveFeedback } from './format';
+import { formatDayHeading, formatMoney } from './format';
+import { useSaveToast } from './useSaveToast';
 import { useTheme } from '../design/theme';
-import { useBudgets } from '../store/budgetContext';
-import { useCategories } from '../store/categoryContext';
 import { useExpenses } from '../store/expenseContext';
 import { useRules } from '../store/ruleContext';
-import { useStreak } from '../store/streakContext';
 
 // Keypad digits accumulate as minor units up to the shared MAX_AMOUNT_MINOR
 // ceiling (RM 99,999.99). Capping input beats validating it after the fact: the
@@ -55,8 +52,11 @@ export type ExpenseFormProps = LoggedKind & {
   initial?: {
     readonly amountMinor?: number | null;
     readonly merchant?: string;
+    readonly categoryId?: string;
     readonly day?: LocalDay | null;
   };
+  /** The recurring prompt being answered, which saving settles. */
+  confirms?: ConfirmedPrompt;
   /** Shown above the amount: what is being logged, or another way in. */
   banner?: React.ReactNode;
   onClose: () => void;
@@ -68,21 +68,19 @@ export function ExpenseForm({
   kind = 'expense',
   source,
   initial,
+  confirms,
   banner,
   onClose,
   onSaved,
 }: ExpenseFormProps) {
-  const { colors, typography, spacing, radius, elevation, categoryColor } = useTheme();
-  const { activeCategories } = useCategories();
+  const { colors, typography, spacing, radius, elevation } = useTheme();
   const { log, logRefund, today } = useExpenses();
   const { guess, learn } = useRules();
-  const { viewAfter } = useBudgets();
-  const { streak, streakAfter } = useStreak();
-  const { show } = useToast();
+  const showSaved = useSaveToast();
 
   const [amountMinor, setAmountMinor] = useState(initial?.amountMinor ?? 0);
   /** The category the user tapped; null while they leave it to the guess. */
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(initial?.categoryId ?? null);
   const [merchant, setMerchant] = useState(initial?.merchant ?? '');
   const [note, setNote] = useState('');
   const [day, setDay] = useState(initial?.day ?? today);
@@ -93,6 +91,8 @@ export function ExpenseForm({
   const guessedId = guess(merchant) ?? null;
   const categoryId = pickedId ?? guessedId;
 
+  // A prompt is about one merchant; paying another is a different Expense.
+  const asksMerchant = kind === 'expense' && source !== 'recurring-confirmed';
   const canSave = amountMinor > 0 && categoryId !== null;
   const dayLabel = useMemo(() => formatDayHeading(day, today), [day, today]);
 
@@ -111,22 +111,12 @@ export function ExpenseForm({
     if (!canSave) {
       return;
     }
-    let entry: Entry;
     if (kind === 'refund') {
-      entry = logRefund({ amountMinor, categoryId, note, day });
+      showSaved(logRefund({ amountMinor, categoryId, note, day }));
     } else {
-      entry = log({ amountMinor, categoryId, merchant, note, day, source });
+      showSaved(log({ amountMinor, categoryId, merchant, note, day, source, confirms }));
       learn(merchant, categoryId);
     }
-    // The state the save *landed* on, not the one it started from: `viewAfter`
-    // and `streakAfter` count the new entry that React hasn't re-rendered the
-    // providers with yet. The push notification for a crossing is the AlertProvider's job —
-    // this is only the in-app half (spec story 52).
-    const feedback = saveFeedback(viewAfter(categoryId, [entry]), {
-      before: streak,
-      after: streakAfter(entry),
-    });
-    show(formatSaveFeedback(feedback, kind), toneFor(feedback));
     onSaved();
   };
 
@@ -208,66 +198,13 @@ export function ExpenseForm({
           >
             CATEGORY
           </Text>
-          <View style={styles.chips}>
-            {activeCategories.map((category) => {
-              const selected = category.id === categoryId;
-              const auto = selected && pickedId === null;
-              const tint = categoryColor(category.color);
-              return (
-                <Pressable
-                  key={category.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={
-                    auto ? `${category.name}, matched from the merchant` : category.name
-                  }
-                  onPress={() => setPickedId(category.id)}
-                  style={[
-                    styles.chip,
-                    {
-                      borderRadius: radius.pill,
-                      borderColor: selected ? tint : colors.border,
-                      backgroundColor: selected ? tint : colors.surface,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={ioniconFor(category.icon)}
-                    size={15}
-                    color={selected ? colors.onAccent : tint}
-                  />
-                  <Text
-                    style={{
-                      marginLeft: 6,
-                      fontFamily: typography.fontFamily.medium,
-                      fontSize: typography.size.caption,
-                      color: selected ? colors.onAccent : colors.textPrimary,
-                    }}
-                  >
-                    {category.name}
-                  </Text>
-                  {auto && (
-                    <Text
-                      style={[
-                        styles.autoTag,
-                        {
-                          borderColor: colors.onAccent,
-                          borderRadius: radius.pill,
-                          fontFamily: typography.fontFamily.medium,
-                          fontSize: typography.size.caption,
-                          color: colors.onAccent,
-                        },
-                      ]}
-                    >
-                      auto
-                    </Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
+          <CategoryChips
+            selectedId={categoryId}
+            guessed={pickedId === null}
+            onPick={setPickedId}
+          />
 
-          {kind === 'expense' && (
+          {asksMerchant && (
             <TextInput
               value={merchant}
               onChangeText={setMerchant}
@@ -297,7 +234,7 @@ export function ExpenseForm({
             style={[
               styles.input,
               {
-                marginTop: kind === 'expense' ? spacing.sm : spacing.lg,
+                marginTop: asksMerchant ? spacing.sm : spacing.lg,
                 backgroundColor: colors.surface,
                 borderRadius: radius.md,
                 padding: spacing.md,
@@ -375,15 +312,6 @@ const styles = StyleSheet.create({
   },
   dayChip: { flexDirection: 'row', alignItems: 'center', height: 36 },
   sectionLabel: { letterSpacing: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  autoTag: { marginLeft: 6, paddingHorizontal: 6, borderWidth: 1 },
   input: { width: '100%' },
   keypad: { flexDirection: 'row', flexWrap: 'wrap' },
   key: {

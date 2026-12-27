@@ -1,8 +1,8 @@
-// Notification adapter (T6) — the thin layer that *delivers* an Alert.
+// Notification adapter — the thin layer that *delivers* an Alert (T6) or a reminder
+// that a recurring expense is due (T12).
 //
-// The core decides whether an Alert is due (`dueAlerts`); this only puts it on
-// screen. Kira is local-first and on-device, so these are local notifications
-// posted immediately, not push messages from a server — the user's spending
+// The core decides whether one is due; this only puts it on screen. Kira is
+// local-first and on-device, so these are local notifications, not push messages from a server — the user's spending
 // never leaves the phone to trigger one.
 //
 // Everything here is permission-gated and best-effort: a denied prompt, or a
@@ -11,9 +11,17 @@
 
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { fromLocalDay, type LocalDay } from '../core';
 
 /** Android needs a channel before anything can be posted to it. */
 const CHANNEL_ID = 'budget-alerts';
+const REMINDER_CHANNEL_ID = 'recurring-reminders';
+
+/** Marks the scheduled notifications that are reminders, so only those are replaced. */
+const REMINDER_ID_PREFIX = 'recurring-reminder-';
+
+/** The local hour a reminder arrives. */
+const REMINDER_HOUR = 9;
 
 export interface NotificationMessage {
   readonly title: string;
@@ -38,12 +46,12 @@ Notifications.setNotificationHandler({
  */
 let permission: boolean | null = null;
 
-async function ensureChannel(): Promise<void> {
+async function ensureChannel(id: string, name: string): Promise<void> {
   if (Platform.OS !== 'android') {
     return;
   }
-  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: 'Budget alerts',
+  await Notifications.setNotificationChannelAsync(id, {
+    name,
     importance: Notifications.AndroidImportance.DEFAULT,
   });
 }
@@ -91,7 +99,7 @@ export async function notify(message: NotificationMessage): Promise<void> {
     return;
   }
   try {
-    await ensureChannel();
+    await ensureChannel(CHANNEL_ID, 'Budget alerts');
     await Notifications.scheduleNotificationAsync({
       content: { title: message.title, body: message.body },
       // A null trigger delivers immediately; the Alert is about spend that has
@@ -100,5 +108,52 @@ export async function notify(message: NotificationMessage): Promise<void> {
     });
   } catch {
     // Delivery is best-effort: a failed post must not fail the save behind it.
+  }
+}
+
+export interface Reminder extends NotificationMessage {
+  /** The day to deliver it. */
+  readonly day: LocalDay;
+}
+
+/** The replacement in progress; the next one waits, or their steps would interleave. */
+let reminding: Promise<void> = Promise.resolve();
+
+/**
+ * Replace every scheduled reminder with these. Never asks for permission: a list
+ * changing in the background is no moment for a prompt.
+ */
+export function scheduleReminders(reminders: readonly Reminder[]): Promise<void> {
+  reminding = reminding.then(() => replaceReminders(reminders));
+  return reminding;
+}
+
+async function replaceReminders(reminders: readonly Reminder[]): Promise<void> {
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const { identifier } of scheduled) {
+      if (identifier.startsWith(REMINDER_ID_PREFIX)) {
+        await Notifications.cancelScheduledNotificationAsync(identifier);
+      }
+    }
+    if (reminders.length === 0 || !(await readNotificationPermission())) {
+      return;
+    }
+    await ensureChannel(REMINDER_CHANNEL_ID, 'Recurring expenses');
+    for (const [index, { day, title, body }] of reminders.entries()) {
+      const date = fromLocalDay(day);
+      date.setHours(REMINDER_HOUR);
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${REMINDER_ID_PREFIX}${index}`,
+        content: { title, body },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date,
+          channelId: REMINDER_CHANNEL_ID,
+        },
+      });
+    }
+  } catch {
+    // Best-effort like `notify`: the prompt still waits on Home.
   }
 }

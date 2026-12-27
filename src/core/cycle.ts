@@ -8,7 +8,16 @@
 // Pure like the rest of `core`: every function takes the reference day the
 // caller read off the clock. Nothing here calls `new Date()` on its own.
 
-import { addDays, compareDays, fromLocalDay, isValidDay, toLocalDay, type LocalDay } from './day';
+import {
+  addDays,
+  compareDays,
+  daysBetween,
+  daysInMonth,
+  fromLocalDay,
+  isValidDay,
+  toLocalDay,
+  type LocalDay,
+} from './day';
 import type { Cycle } from './types';
 
 export class CycleError extends Error {}
@@ -43,12 +52,6 @@ function requireDay(day: string): LocalDay {
     throw new CycleError(`Not a valid YYYY-MM-DD day: ${day}`);
   }
   return day;
-}
-
-/** How many days `month` (0-indexed, as `Date` counts them) has in `year`. */
-function daysInMonth(year: number, month: number): number {
-  // Day 0 of the next month is the last day of this one.
-  return new Date(year, month + 1, 0).getDate();
 }
 
 /**
@@ -91,14 +94,6 @@ export function currentCycle(startDay: number, today: LocalDay): Cycle {
 /** Whether `day` falls inside `cycle`, both boundary days included. */
 export function containsDay(cycle: Cycle, day: LocalDay): boolean {
   return compareDays(day, cycle.start) >= 0 && compareDays(day, cycle.end) <= 0;
-}
-
-/** Whole days between two days; `daysBetween(d, d)` is 0. */
-function daysBetween(from: LocalDay, to: LocalDay): number {
-  const MS_PER_DAY = 24 * 60 * 60 * 1000;
-  // Round rather than floor: a DST shift inside the span makes the difference
-  // an hour short of a whole number of days.
-  return Math.round((fromLocalDay(to).getTime() - fromLocalDay(from).getTime()) / MS_PER_DAY);
 }
 
 /** How many days the Cycle spans, both boundary days included (28–31). */

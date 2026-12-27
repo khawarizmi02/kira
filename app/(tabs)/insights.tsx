@@ -1,16 +1,19 @@
-// Insights (T5): where this Cycle stands against the caps — the spend ring, the
-// pace stats beside it, and every category's budget.
+// Insights (T5, T12): where this Cycle stands against the caps — the spend ring, the
+// pace stats beside it, and every category's budget — then the recurring expenses.
 //
-// Everything here is Cycle-scoped, never a calendar month (ADR-0001), and every
+// Every spend figure here is Cycle-scoped, never a calendar month (ADR-0001), and every
 // number comes from `core` through the budget provider so the ring, the bars and
 // Home can't drift apart.
 
 import React from 'react';
+import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GradientBackground } from '../../src/ui/GradientBackground';
 import { BudgetList } from '../../src/ui/BudgetList';
 import { ForecastNudge } from '../../src/ui/ForecastNudge';
+import { PillButton } from '../../src/ui/PillButton';
+import { RecurringList } from '../../src/ui/RecurringList';
 import { SpendRing } from '../../src/ui/SpendRing';
 import { useOpenCategory } from '../../src/ui/openCategory';
 import { formatCycleRange, formatDaysRemaining, formatMoney } from '../../src/ui/format';
@@ -54,6 +57,7 @@ export default function InsightsScreen() {
   const { views, summary, forecasts } = useBudgets();
   const { spentInCycle } = useExpenses();
   const { cycle } = useSettings();
+  const router = useRouter();
   const openCategory = useOpenCategory();
 
   return (
@@ -202,6 +206,24 @@ export default function InsightsScreen() {
           >
             Caps reset in full each Cycle — nothing left over rolls forward.
           </Text>
+
+          <View style={[styles.sectionRow, { marginTop: spacing.xl, marginBottom: spacing.xs }]}>
+            <Text
+              style={{
+                fontFamily: typography.fontFamily.semibold,
+                fontSize: typography.size.label,
+                color: colors.textPrimary,
+              }}
+            >
+              Recurring
+            </Text>
+            <PillButton
+              label="Add"
+              accessibilityLabel="Add a subscription"
+              onPress={() => router.push('/declare-recurring')}
+            />
+          </View>
+          <RecurringList />
         </ScrollView>
       </SafeAreaView>
     </GradientBackground>
@@ -211,6 +233,11 @@ export default function InsightsScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   card: { width: '100%', alignItems: 'center' },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   stats: {
     flexDirection: 'row',
     alignSelf: 'stretch',

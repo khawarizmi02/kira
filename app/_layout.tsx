@@ -17,9 +17,11 @@ import { StoreProvider } from '../src/store/storeContext';
 import { CategoryProvider } from '../src/store/categoryContext';
 import { ExpenseProvider } from '../src/store/expenseContext';
 import { RuleProvider } from '../src/store/ruleContext';
+import { RecurringProvider } from '../src/store/recurringContext';
 import { StreakProvider } from '../src/store/streakContext';
 import { BudgetProvider } from '../src/store/budgetContext';
 import { AlertProvider } from '../src/notifications/alertContext';
+import { RecurringReminders } from '../src/notifications/RecurringReminders';
 import { SettingsProvider, useSettings } from '../src/store/settingsContext';
 import { ToastProvider } from '../src/ui/Toast';
 
@@ -78,6 +80,14 @@ function RootStack() {
           name="no-spend"
           options={{ presentation: 'modal' }}
         />
+        <Stack.Screen
+          name="declare-recurring"
+          options={{ presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="confirm-recurring/[id]"
+          options={{ presentation: 'modal' }}
+        />
         {/* A plain screen, not a modal: on iOS a modal would cover the toast that
             each receipt in a batch is saved with. */}
         <Stack.Screen name="scan" />
@@ -114,21 +124,24 @@ export default function RootLayout() {
                 {/* Rules resolve to categories, so they nest inside them. */}
                 <RuleProvider>
                   <ExpenseProvider>
-                    {/* The Streak derives from logged expenses, so it nests
-                        inside them. */}
+                    {/* The Streak and recurring expenses derive from logged
+                        expenses, so they nest inside them. */}
                     <StreakProvider>
-                      {/* Budgets derive from settings, categories and
-                          expenses, so they nest last. */}
-                      <BudgetProvider>
-                        {/* Alerts watch the budget views, so they nest inside them.
-                            The toast host wraps the stack so any screen can raise
-                            one, and it draws over whatever is on top. */}
-                        <AlertProvider>
-                          <ToastProvider>
-                            <RootStack />
-                          </ToastProvider>
-                        </AlertProvider>
-                      </BudgetProvider>
+                      <RecurringProvider>
+                        {/* Budgets derive from settings, categories and
+                            expenses, so they nest last. */}
+                        <BudgetProvider>
+                          {/* Alerts watch the budget views, so they nest inside them.
+                              The toast host wraps the stack so any screen can raise
+                              one, and it draws over whatever is on top. */}
+                          <AlertProvider>
+                            <RecurringReminders />
+                            <ToastProvider>
+                              <RootStack />
+                            </ToastProvider>
+                          </AlertProvider>
+                        </BudgetProvider>
+                      </RecurringProvider>
                     </StreakProvider>
                   </ExpenseProvider>
                 </RuleProvider>
