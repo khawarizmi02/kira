@@ -87,7 +87,11 @@ export {
 
 export type { DayClosure, Streak } from './streak';
 
-export { StreakError, dayClosure, markNoSpend, streakOn } from './streak';
+export { StreakError, dayClosure, longestStreak, markNoSpend, streakOn } from './streak';
+
+export type { Badge, BadgeFacts, BadgeId, CycleCaps } from './badge';
+
+export { badges, recordCaps } from './badge';
 
 export type {
   Cadence,
@@ -125,4 +129,4 @@ export { toLocalDay, fromLocalDay, addDays } from './day';
 export { MAX_AMOUNT_MINOR, MINOR_UNITS_PER_MAJOR } from './money';
 
 /** Semantic version of the core public API. */
-export const CORE_VERSION = '0.10.0';
+export const CORE_VERSION = '0.11.0';

@@ -13,6 +13,7 @@ import React, {
 } from 'react';
 import {
   dayClosure,
+  longestStreak,
   markNoSpend,
   streakOn,
   type DayClosure,
@@ -27,6 +28,10 @@ import { useStore } from './storeContext';
 interface StreakContextValue {
   /** The Streak as of today. */
   streak: Streak;
+  /** The best run of closed days there has been. */
+  longest: number;
+  /** The days marked No-Spend. */
+  noSpendDays: readonly LocalDay[];
   /**
    * The Streak once `entry` counts too — for the save that has just logged it,
    * before React has re-rendered this provider with it.
@@ -59,6 +64,8 @@ export function StreakProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<StreakContextValue>(
     () => ({
       streak: streakOn(entries, noSpendDays, today),
+      longest: longestStreak(entries, noSpendDays),
+      noSpendDays,
       streakAfter: (entry) => streakOn([...entries, entry], noSpendDays, today),
       closureOf: (day) => dayClosure(entries, noSpendDays, day),
       markNoSpend: (day) => {

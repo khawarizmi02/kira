@@ -19,6 +19,7 @@ import { ExpenseProvider } from '../src/store/expenseContext';
 import { RuleProvider } from '../src/store/ruleContext';
 import { RecurringProvider } from '../src/store/recurringContext';
 import { StreakProvider } from '../src/store/streakContext';
+import { BadgeProvider } from '../src/store/badgeContext';
 import { BudgetProvider } from '../src/store/budgetContext';
 import { AlertProvider } from '../src/notifications/alertContext';
 import { RecurringReminders } from '../src/notifications/RecurringReminders';
@@ -26,9 +27,9 @@ import { SettingsProvider, useSettings } from '../src/store/settingsContext';
 import { ToastProvider } from '../src/ui/Toast';
 
 /**
- * Keep onboarding and the app in sync with whether a payday has been captured:
- * a user who hasn't picked one can't reach the tabs (every Cycle-scoped view
- * would be built on a guess), and one who has can't get stuck on onboarding.
+ * Keep a user on onboarding until they have picked a payday — every Cycle-scoped
+ * view would be built on a guess — and after signing out. An onboarded one is left
+ * alone there, since they may be replaying it; the screen has its own ways out.
  *
  * Redirecting from an effect rather than rendering a `<Redirect>` because the
  * answer only exists after the encrypted store has been read.
@@ -42,11 +43,8 @@ function useOnboardingGate() {
     if (!ready) {
       return;
     }
-    const inOnboarding = segments[0] === 'onboarding';
-    if (!onboarded && !inOnboarding) {
+    if (!onboarded && segments[0] !== 'onboarding') {
       router.replace('/onboarding');
-    } else if (onboarded && inOnboarding) {
-      router.replace('/(tabs)');
     }
   }, [ready, onboarded, segments, router]);
 }
@@ -129,17 +127,20 @@ export default function RootLayout() {
                     <StreakProvider>
                       <RecurringProvider>
                         {/* Budgets derive from settings, categories and
-                            expenses, so they nest last. */}
+                            expenses, so they nest inside them all. */}
                         <BudgetProvider>
-                          {/* Alerts watch the budget views, so they nest inside them.
-                              The toast host wraps the stack so any screen can raise
-                              one, and it draws over whatever is on top. */}
-                          <AlertProvider>
-                            <RecurringReminders />
-                            <ToastProvider>
-                              <RootStack />
-                            </ToastProvider>
-                          </AlertProvider>
+                          {/* Badges and Alerts follow the budgets, so they nest
+                              inside them. The toast host wraps the stack so any
+                              screen can raise one, and it draws over whatever is on
+                              top. */}
+                          <BadgeProvider>
+                            <AlertProvider>
+                              <RecurringReminders />
+                              <ToastProvider>
+                                <RootStack />
+                              </ToastProvider>
+                            </AlertProvider>
+                          </BadgeProvider>
                         </BudgetProvider>
                       </RecurringProvider>
                     </StreakProvider>

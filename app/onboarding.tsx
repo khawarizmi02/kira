@@ -1,27 +1,142 @@
-// Onboarding (T4): the one thing Kira has to ask before it can show a budget —
-// when the user gets paid.
+// Onboarding (T4, T13): what Kira is for, when the user gets paid, and the first
+// expense.
 //
-// Kira's budget window is the payday-aligned Cycle, not the calendar month (see
-// ADR-0001), and the Cycle is global: every category's budget resets together on
-// this day. Categories are seeded automatically on first run, so this step is
-// the whole of onboarding for now; budgets and the first-expense prompt arrive
-// with their own tickets.
+// The payday is the one thing Kira has to ask before it can show a budget: its
+// budget window is the payday-aligned Cycle, not the calendar month (ADR-0001).
+// Categories are seeded automatically on first run.
+//
+// Also reached from Profile as a replay, which can be closed at any point.
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { GradientBackground } from '../src/ui/GradientBackground';
 import { KiraWordmark } from '../src/ui/KiraWordmark';
 import { PaydayPicker } from '../src/ui/PaydayPicker';
+import { RoundButton } from '../src/ui/RoundButton';
 import { formatCycleRange, formatOrdinalDay } from '../src/ui/format';
 import { useTheme } from '../src/design/theme';
+import { useBadges } from '../src/store/badgeContext';
 import { useSettings } from '../src/store/settingsContext';
 import { currentCycle } from '../src/core';
 
-export default function OnboardingScreen() {
+const STEPS = ['welcome', 'payday', 'first-expense'] as const;
+type Step = (typeof STEPS)[number];
+
+const VALUE_PROPS: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [
+  { icon: 'flash-outline', text: 'Log a spend in seconds, by hand or from a receipt.' },
+  { icon: 'pie-chart-outline', text: 'Set simple caps that reset when you get paid.' },
+  { icon: 'flame-outline', text: 'Build a streak. Days you spend nothing count too.' },
+  { icon: 'lock-closed-outline', text: 'No bank login. Your data is kept on this device.' },
+];
+
+function StepHeading({ title, body }: { title: string; body: string }) {
+  const { colors, spacing, typography } = useTheme();
+  return (
+    <>
+      <Text
+        accessibilityRole="header"
+        style={{
+          marginTop: spacing.xl,
+          fontFamily: typography.fontFamily.bold,
+          fontSize: typography.size.title,
+          lineHeight: typography.lineHeight.title,
+          color: colors.textPrimary,
+        }}
+      >
+        {title}
+      </Text>
+      <Text
+        style={{
+          marginTop: spacing.sm,
+          fontFamily: typography.fontFamily.regular,
+          fontSize: typography.size.body,
+          lineHeight: typography.lineHeight.body,
+          color: colors.textSecondary,
+        }}
+      >
+        {body}
+      </Text>
+    </>
+  );
+}
+
+/** A full-width step action: filled for the way on, plain for the way around it. */
+function StepButton({
+  label,
+  accessibilityLabel,
+  plain = false,
+  onPress,
+}: {
+  label: string;
+  accessibilityLabel?: string;
+  plain?: boolean;
+  onPress: () => void;
+}) {
+  const { colors, radius, spacing, typography } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={[
+        styles.cta,
+        {
+          marginTop: plain ? spacing.sm : spacing.xl,
+          backgroundColor: plain ? 'transparent' : colors.accent,
+          borderRadius: radius.pill,
+          paddingVertical: spacing.lg,
+        },
+      ]}
+    >
+      <Text
+        style={{
+          fontFamily: typography.fontFamily.semibold,
+          fontSize: typography.size.label,
+          color: plain ? colors.accent : colors.onAccent,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function WelcomeStep({ onNext }: { onNext: () => void }) {
+  const { colors, spacing, typography } = useTheme();
+  return (
+    <>
+      <StepHeading
+        title="Know where your money goes"
+        body="Kira makes logging what you spend quick enough to do every day."
+      />
+      <View style={{ marginTop: spacing.xl, gap: spacing.lg }}>
+        {VALUE_PROPS.map(({ icon, text }) => (
+          <View key={icon} style={[styles.row, { gap: spacing.md }]}>
+            <Ionicons name={icon} size={24} color={colors.accent} />
+            <Text
+              style={{
+                flex: 1,
+                fontFamily: typography.fontFamily.medium,
+                fontSize: typography.size.body,
+                lineHeight: typography.lineHeight.body,
+                color: colors.textPrimary,
+              }}
+            >
+              {text}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <StepButton label="Get started" onPress={onNext} />
+    </>
+  );
+}
+
+function PaydayStep({ onNext }: { onNext: () => void }) {
   const { colors, radius, spacing, typography, elevation } = useTheme();
-  const router = useRouter();
   const { cycleStartDay, today, completeOnboarding } = useSettings();
   const [startDay, setStartDay] = useState(cycleStartDay);
 
@@ -29,103 +144,119 @@ export default function OnboardingScreen() {
   // a 29th–31st picker exactly what clamping will do this month.
   const preview = currentCycle(startDay, today);
 
-  const start = () => {
+  // Saved here rather than after the last step: the payday is all Kira needs, so
+  // leaving at the invitation to log an expense must not mean starting over.
+  const save = () => {
     completeOnboarding(startDay);
-    router.replace('/(tabs)');
+    onNext();
   };
+
+  return (
+    <>
+      <StepHeading
+        title="When do you get paid?"
+        body="Kira budgets from payday to payday, not by calendar month. Your budgets reset on this day every month."
+      />
+
+      <View style={{ marginTop: spacing.lg }}>
+        <PaydayPicker value={startDay} onChange={setStartDay} />
+      </View>
+
+      <View
+        style={[
+          styles.preview,
+          elevation.card,
+          {
+            marginTop: spacing.lg,
+            backgroundColor: colors.surface,
+            borderRadius: radius.lg,
+            padding: spacing.lg,
+          },
+        ]}
+      >
+        <Text
+          style={{
+            fontFamily: typography.fontFamily.medium,
+            fontSize: typography.size.caption,
+            letterSpacing: 1,
+            color: colors.textMuted,
+          }}
+        >
+          YOUR CYCLE RIGHT NOW
+        </Text>
+        <Text
+          style={{
+            marginTop: spacing.xs,
+            fontFamily: typography.fontFamily.semibold,
+            fontSize: typography.size.label,
+            color: colors.textPrimary,
+          }}
+        >
+          {formatCycleRange(preview)}
+        </Text>
+      </View>
+
+      <StepButton
+        label="Continue"
+        accessibilityLabel={`Continue, payday the ${formatOrdinalDay(startDay)}`}
+        onPress={save}
+      />
+    </>
+  );
+}
+
+function FirstExpenseStep({ onLog, onSkip }: { onLog: () => void; onSkip: () => void }) {
+  const { badges } = useBadges();
+  // Someone replaying this, or back after signing out, may have logged plenty.
+  const isFirst = badges.some((b) => b.id === 'first-expense' && b.timesEarned === 0);
+  return (
+    <>
+      <StepHeading
+        title="You’re all set"
+        body="Bought anything today? Log it now and start your streak. It only takes a few seconds."
+      />
+      <StepButton label={isFirst ? 'Log my first expense' : 'Log an expense'} onPress={onLog} />
+      <StepButton label="Not now" plain onPress={onSkip} />
+    </>
+  );
+}
+
+export default function OnboardingScreen() {
+  const { spacing } = useTheme();
+  const router = useRouter();
+  const { onboarded } = useSettings();
+  // Read once: the payday step itself turns `onboarded` on.
+  const [replaying] = useState(onboarded);
+  const [step, setStep] = useState<Step>('welcome');
+
+  // To Home: under this screen when replaying, in place of it on a first run.
+  const finish = () => router.dismissTo('/(tabs)');
+
+  const logExpense = () => {
+    finish();
+    router.push('/quick-add');
+  };
+
+  const back = () => setStep(STEPS[STEPS.indexOf(step) - 1] ?? 'welcome');
 
   return (
     <GradientBackground>
       <SafeAreaView style={styles.fill}>
-        <ScrollView contentContainerStyle={{ padding: spacing.xl }}>
-          <KiraWordmark size={32} />
-
-          <Text
-            style={{
-              marginTop: spacing.xl,
-              fontFamily: typography.fontFamily.bold,
-              fontSize: typography.size.title,
-              lineHeight: typography.lineHeight.title,
-              color: colors.textPrimary,
-            }}
-          >
-            When do you get paid?
-          </Text>
-          <Text
-            style={{
-              marginTop: spacing.sm,
-              fontFamily: typography.fontFamily.regular,
-              fontSize: typography.size.body,
-              lineHeight: typography.lineHeight.body,
-              color: colors.textSecondary,
-            }}
-          >
-            Kira budgets from payday to payday, not by calendar month. Your budgets
-            reset on this day every month.
-          </Text>
-
-          <View style={{ marginTop: spacing.lg }}>
-            <PaydayPicker value={startDay} onChange={setStartDay} />
+        {/* Keyed by step so each one opens scrolled to its top. */}
+        <ScrollView key={step} contentContainerStyle={{ padding: spacing.xl }}>
+          <View style={[styles.row, styles.header]}>
+            <KiraWordmark size={32} />
+            <View style={[styles.row, { gap: spacing.sm }]}>
+              {step !== 'welcome' && (
+                <RoundButton icon="chevron-back" label="Back" onPress={back} />
+              )}
+              {replaying && <RoundButton icon="close" label="Close" onPress={finish} />}
+            </View>
           </View>
 
-          <View
-            style={[
-              styles.preview,
-              elevation.card,
-              {
-                marginTop: spacing.lg,
-                backgroundColor: colors.surface,
-                borderRadius: radius.lg,
-                padding: spacing.lg,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                fontFamily: typography.fontFamily.medium,
-                fontSize: typography.size.caption,
-                letterSpacing: 1,
-                color: colors.textMuted,
-              }}
-            >
-              YOUR CYCLE RIGHT NOW
-            </Text>
-            <Text
-              style={{
-                marginTop: spacing.xs,
-                fontFamily: typography.fontFamily.semibold,
-                fontSize: typography.size.label,
-                color: colors.textPrimary,
-              }}
-            >
-              {formatCycleRange(preview)}
-            </Text>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Start tracking, payday the ${formatOrdinalDay(startDay)}`}
-            onPress={start}
-            style={[
-              styles.cta,
-              {
-                marginTop: spacing.xl,
-                backgroundColor: colors.accent,
-                borderRadius: radius.pill,
-                paddingVertical: spacing.lg,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                fontFamily: typography.fontFamily.semibold,
-                fontSize: typography.size.label,
-                color: colors.onAccent,
-              }}
-            >
-              Start tracking
-            </Text>
-          </Pressable>
+          {step === 'welcome' && <WelcomeStep onNext={() => setStep('payday')} />}
+          {step === 'payday' && <PaydayStep onNext={() => setStep('first-expense')} />}
+          {step === 'first-expense' && <FirstExpenseStep onLog={logExpense} onSkip={finish} />}
         </ScrollView>
       </SafeAreaView>
     </GradientBackground>
@@ -134,6 +265,8 @@ export default function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  header: { justifyContent: 'space-between', minHeight: 40 },
   preview: { width: '100%' },
   cta: { alignItems: 'center' },
 });

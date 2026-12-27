@@ -121,6 +121,12 @@ badges). Two kinds: **one-time trophies** (e.g. first Expense logged, first
 streak milestones at 7/30/100 days; "under every budget this Cycle," re-earned
 each qualifying Cycle). Repeatable badges give ongoing reasons to return.
 
+A streak milestone is earned again **every** 7, 30 or 100 days in a row, so filling
+a gap between two streaks never takes one away. "Under every budget" is judged when a
+Cycle **ends**, by the caps it ended with, and needs at least one cap and one closed
+day in it. *Reaching* a cap is not under it, matching the 100% Alert. Cycles
+that overlap because the payday moved count once.
+
 ## Recurring expense (subscription)
 
 A predicted, repeating charge (merchant, amount, cadence, next-expected date).

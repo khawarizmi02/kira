@@ -9,6 +9,8 @@ import {
   fromLocalDay,
   safePerDay,
   type Alert,
+  type Badge,
+  type BadgeId,
   type Cadence,
   type CategoryBudget,
   type Cycle,
@@ -93,9 +95,14 @@ export function formatCycleRange(cycle: Cycle): string {
   return `${formatDayAndMonth(cycle.start, withYear)} – ${formatDayAndMonth(cycle.end, withYear)}`;
 }
 
+/** A number of days, e.g. `"20 days"` / `"1 day"`. */
+export function formatDayCount(days: number): string {
+  return `${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
 /** How much of the Cycle is left, e.g. `"20 days left"` / `"1 day left"`. */
 export function formatDaysRemaining(days: number): string {
-  return `${days} ${days === 1 ? 'day' : 'days'} left`;
+  return `${formatDayCount(days)} left`;
 }
 
 /**
@@ -199,6 +206,25 @@ export function formatSaveFeedback(
 /** A Streak's length, e.g. `"4-day streak"`. */
 export function formatStreak(days: number): string {
   return days === 0 ? 'No active streak' : `${days}-day streak`;
+}
+
+/** Each Badge's name and what earns it (T13). */
+export const BADGE_COPY: Record<BadgeId, { readonly name: string; readonly howToEarn: string }> = {
+  'first-expense': { name: 'First expense', howToEarn: 'Log an expense' },
+  'first-no-spend-day': { name: 'First No-Spend Day', howToEarn: 'Mark a No-Spend Day' },
+  'first-7-day-streak': { name: 'First 7-day streak', howToEarn: 'Reach a 7-day streak' },
+  'streak-7': { name: '7-day streak', howToEarn: 'Every 7 days in a row' },
+  'streak-30': { name: '30-day streak', howToEarn: 'Every 30 days in a row' },
+  'streak-100': { name: '100-day streak', howToEarn: 'Every 100 days in a row' },
+  'under-every-cap': { name: 'Under every cap', howToEarn: 'End a Cycle under all your caps' },
+};
+
+/** Whether a Badge is earned and, for a repeatable one, how often: `"Earned ×3"`. */
+export function formatBadgeStatus({ kind, timesEarned }: Badge): string {
+  if (timesEarned === 0) {
+    return 'Locked';
+  }
+  return kind === 'repeatable' ? `Earned ×${timesEarned}` : 'Earned';
 }
 
 /** Whether today is already safe, and what would make it so (spec story 53). */

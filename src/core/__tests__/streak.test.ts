@@ -7,6 +7,7 @@ import {
   addExpense,
   addRefund,
   dayClosure,
+  longestStreak,
   markNoSpend,
   streakOn,
   toLocalDay,
@@ -144,5 +145,31 @@ describe('No-Spend Days', () => {
 
   it('reads an open day as closed by nothing', () => {
     expect(dayClosure([], [], '2026-08-10')).toBeUndefined();
+  });
+});
+
+describe('the longest streak', () => {
+  it('is zero before anything is logged', () => {
+    expect(longestStreak([], [])).toBe(0);
+  });
+
+  it('remembers the best run after it was broken', () => {
+    const entries = expensesOn('2026-08-01', '2026-08-02', '2026-08-03', '2026-08-06');
+    expect(longestStreak(entries, [])).toBe(3);
+  });
+
+  it('counts No-Spend Days, and grows when a gap is filled', () => {
+    const entries = expensesOn('2026-08-01', '2026-08-02', '2026-08-04');
+    expect(longestStreak(entries, [])).toBe(2);
+    expect(longestStreak(entries, ['2026-08-03'])).toBe(4);
+  });
+
+  it('does not count a day closed only by a Refund', () => {
+    const entries = addRefund(
+      expensesOn('2026-08-01'),
+      { amountMinor: 500, categoryId: 'cat-dining', day: '2026-08-02' },
+      makeId,
+    );
+    expect(longestStreak(entries, [])).toBe(1);
   });
 });

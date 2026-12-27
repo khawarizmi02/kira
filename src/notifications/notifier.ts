@@ -59,7 +59,12 @@ async function ensureChannel(id: string, name: string): Promise<void> {
 /** Whether Kira may post notifications *right now*, without ever prompting. */
 export async function readNotificationPermission(): Promise<boolean> {
   try {
-    return (await Notifications.getPermissionsAsync()).granted;
+    const { granted } = await Notifications.getPermissionsAsync();
+    // The user may have changed it in the device settings since it was remembered.
+    if (permission !== null) {
+      permission = granted;
+    }
+    return granted;
   } catch {
     return false;
   }
