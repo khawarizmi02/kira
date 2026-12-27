@@ -1,10 +1,10 @@
-// Home (T3, T4, T5): what was spent this Cycle and today, the budgets closest to
-// their cap, and what was logged most recently.
+// Home (T3, T4, T5, T11): what was spent this Cycle and today, whether the Streak is
+// safe, the budgets closest to their cap, and what was logged most recently.
 //
 // The headline number is Cycle-scoped, never a calendar month (ADR-0001): it
 // spans the user's payday-to-payday window and is labelled with that window's
 // dates and the days left in it. Only the top few budgets appear here — the full
-// list lives on Insights. The streak chip arrives with T11.
+// list lives on Insights.
 
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GradientBackground } from '../../src/ui/GradientBackground';
 import { BudgetList } from '../../src/ui/BudgetList';
 import { ForecastNudge } from '../../src/ui/ForecastNudge';
+import { StreakCard } from '../../src/ui/StreakCard';
 import { useOpenCategory } from '../../src/ui/openCategory';
 import { EmptyExpenses, ExpenseList } from '../../src/ui/ExpenseList';
 import { formatCycleRange, formatDaysRemaining, formatMoney } from '../../src/ui/format';
@@ -124,6 +125,10 @@ export default function HomeScreen() {
                 {formatMoney(spentToday)}
               </Text>
             </View>
+          </View>
+
+          <View style={{ marginTop: spacing.lg }}>
+            <StreakCard />
           </View>
 
           {worstForecast && (

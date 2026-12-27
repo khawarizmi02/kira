@@ -12,6 +12,7 @@
 
 import type { LocalDay } from './day';
 import type { CappedCategoryBudget, CategoryBudget } from './budget';
+import type { Streak } from './streak';
 import type { Category, Cycle } from './types';
 
 /**
@@ -56,14 +57,14 @@ export interface Alert {
 
 /**
  * What to say after a save, chosen from the same thresholds the Alerts use so
- * the toast and the notification can never disagree about where the user is.
- *
- * The streak-extended variant (spec story 52) arrives with T11, when there is a
- * Streak to extend.
+ * the toast and the notification can never disagree about where the user is — and,
+ * with no warning to give, from whether the save lengthened the Streak (T11).
  */
 export type SaveFeedback =
   /** Nothing to measure against: a tracked-only category. */
   | { readonly kind: 'saved' }
+  /** The save closed a day that lengthened the Streak. */
+  | { readonly kind: 'streak-extended'; readonly days: number }
   /** Inside the cap and below the first threshold. */
   | {
       readonly kind: 'on-track';
@@ -197,17 +198,29 @@ export function recordAlerts(
  * How the save that produced `view` should be acknowledged. `undefined` — a
  * category that isn't an active one — reads as a plain acknowledgement, the
  * same as a tracked-only category: there is no cap to report against either way.
+ *
+ * `streak` is the Streak either side of the save. A cap warning outranks it: good
+ * news must not hide that a category is at its limit.
  */
-export function saveFeedback(view: CategoryBudget | undefined): SaveFeedback {
-  if (!view || !view.capped) {
-    return { kind: 'saved' };
+export function saveFeedback(
+  view: CategoryBudget | undefined,
+  streak?: { readonly before: Streak; readonly after: Streak },
+): SaveFeedback {
+  if (view?.capped) {
+    const { category, percent, remainingMinor, overMinor } = view;
+    if (percent >= OVER_THRESHOLD) {
+      return { kind: 'over-budget', category, percent, overMinor };
+    }
+    if (percent >= WARNING_THRESHOLD) {
+      return { kind: 'at-threshold', category, percent, remainingMinor };
+    }
   }
-  const { category, percent, remainingMinor, overMinor } = view;
-  if (percent >= OVER_THRESHOLD) {
-    return { kind: 'over-budget', category, percent, overMinor };
+  if (streak && streak.after.days > streak.before.days) {
+    return { kind: 'streak-extended', days: streak.after.days };
   }
-  if (percent >= WARNING_THRESHOLD) {
-    return { kind: 'at-threshold', category, percent, remainingMinor };
+  if (view?.capped) {
+    const { category, percent, remainingMinor } = view;
+    return { kind: 'on-track', category, percent, remainingMinor };
   }
-  return { kind: 'on-track', category, percent, remainingMinor };
+  return { kind: 'saved' };
 }

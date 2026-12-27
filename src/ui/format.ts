@@ -11,9 +11,11 @@ import {
   type Alert,
   type CategoryBudget,
   type Cycle,
+  type DayClosure,
   type Forecast,
   type LocalDay,
   type SaveFeedback,
+  type Streak,
 } from '../core';
 import type { ReceiptDraft } from '../ocr/readReceipt';
 
@@ -169,10 +171,8 @@ export function formatForecastHint(forecast: Forecast): string {
 
 /**
  * The post-save toast (T6): one line reflecting where the save left the
- * category (spec story 52). The state itself is the core's — `saveFeedback`
- * picks it off the same thresholds the Alerts use — so this is only the words.
- *
- * The streak-extended line joins these when there is a Streak to extend (T11).
+ * category or the Streak (spec story 52). The state itself is the core's `saveFeedback`, so
+ * this is only the words.
  */
 export function formatSaveFeedback(
   feedback: SaveFeedback,
@@ -181,6 +181,8 @@ export function formatSaveFeedback(
   switch (feedback.kind) {
     case 'saved':
       return kind === 'refund' ? 'Refund saved.' : 'Expense saved.';
+    case 'streak-extended':
+      return `Saved — ${formatStreak(feedback.days)}!`;
     case 'on-track':
       return `Saved — ${feedback.category.name} at ${formatPercent(feedback.percent)} of its cap.`;
     case 'at-threshold':
@@ -189,6 +191,49 @@ export function formatSaveFeedback(
       )}, ${formatMoney(feedback.remainingMinor)} left.`;
     case 'over-budget':
       return `Saved — ${feedback.category.name} ${formatOverCap(feedback.overMinor)}.`;
+  }
+}
+
+/** A Streak's length, e.g. `"4-day streak"`. */
+export function formatStreak(days: number): string {
+  return days === 0 ? 'No active streak' : `${days}-day streak`;
+}
+
+/** Whether today is already safe, and what would make it so (spec story 53). */
+export function formatStreakStatus({ days, todayClosure }: Streak): string {
+  switch (todayClosure) {
+    case 'expense':
+      return 'Today is safe.';
+    case 'no-spend':
+      return 'No-Spend Day — today is safe.';
+    case undefined:
+      return days > 0
+        ? 'Not safe yet. Log an expense, or spent nothing?'
+        : 'Today is still open. Log an expense, or spent nothing? Fill in missed days from ＋.';
+  }
+}
+
+/** The toast for a newly marked No-Spend Day, given the Streak it leaves. */
+export function formatNoSpendCelebration({ days }: Streak): string {
+  return days > 0
+    ? `No-Spend Day! You’re on a ${formatStreak(days)}.`
+    : 'No-Spend Day! That day is closed.';
+}
+
+/** Whether a day can still be marked No-Spend, and if not, why. */
+export function formatDayToMark(
+  day: LocalDay,
+  today: LocalDay,
+  closure: DayClosure | undefined,
+): string {
+  const heading = formatDayHeading(day, today);
+  switch (closure) {
+    case 'expense':
+      return `${heading} already has an expense.`;
+    case 'no-spend':
+      return `${heading} is already a No-Spend Day.`;
+    case undefined:
+      return heading;
   }
 }
 

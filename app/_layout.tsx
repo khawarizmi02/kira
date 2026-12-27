@@ -17,6 +17,7 @@ import { StoreProvider } from '../src/store/storeContext';
 import { CategoryProvider } from '../src/store/categoryContext';
 import { ExpenseProvider } from '../src/store/expenseContext';
 import { RuleProvider } from '../src/store/ruleContext';
+import { StreakProvider } from '../src/store/streakContext';
 import { BudgetProvider } from '../src/store/budgetContext';
 import { AlertProvider } from '../src/notifications/alertContext';
 import { SettingsProvider, useSettings } from '../src/store/settingsContext';
@@ -73,6 +74,10 @@ function RootStack() {
           name="refund"
           options={{ presentation: 'modal' }}
         />
+        <Stack.Screen
+          name="no-spend"
+          options={{ presentation: 'modal' }}
+        />
         {/* A plain screen, not a modal: on iOS a modal would cover the toast that
             each receipt in a batch is saved with. */}
         <Stack.Screen name="scan" />
@@ -109,18 +114,22 @@ export default function RootLayout() {
                 {/* Rules resolve to categories, so they nest inside them. */}
                 <RuleProvider>
                   <ExpenseProvider>
-                    {/* Budgets derive from settings, categories and
-                        expenses, so they nest last. */}
-                    <BudgetProvider>
-                      {/* Alerts watch the budget views, so they nest inside them.
-                          The toast host wraps the stack so any screen can raise
-                          one, and it draws over whatever is on top. */}
-                      <AlertProvider>
-                        <ToastProvider>
-                          <RootStack />
-                        </ToastProvider>
-                      </AlertProvider>
-                    </BudgetProvider>
+                    {/* The Streak derives from logged expenses, so it nests
+                        inside them. */}
+                    <StreakProvider>
+                      {/* Budgets derive from settings, categories and
+                          expenses, so they nest last. */}
+                      <BudgetProvider>
+                        {/* Alerts watch the budget views, so they nest inside them.
+                            The toast host wraps the stack so any screen can raise
+                            one, and it draws over whatever is on top. */}
+                        <AlertProvider>
+                          <ToastProvider>
+                            <RootStack />
+                          </ToastProvider>
+                        </AlertProvider>
+                      </BudgetProvider>
+                    </StreakProvider>
                   </ExpenseProvider>
                 </RuleProvider>
               </CategoryProvider>
