@@ -17,6 +17,7 @@ import { ioniconFor } from '../src/ui/categoryIcon';
 import { GradientBackground } from '../src/ui/GradientBackground';
 import { KiraWordmark } from '../src/ui/KiraWordmark';
 import { PaydayPicker } from '../src/ui/PaydayPicker';
+import { PillButton } from '../src/ui/PillButton';
 import { RoundButton } from '../src/ui/RoundButton';
 import { formatCycleRange, formatOrdinalDay } from '../src/ui/format';
 import { useTheme } from '../src/design/theme';
@@ -28,6 +29,9 @@ import { currentCycle, type Category } from '../src/core';
 
 const STEPS = ['welcome', 'payday', 'budgets', 'first-expense'] as const;
 type Step = (typeof STEPS)[number];
+
+/** Caps typed but not saved yet, by category id; zero is a field left blank. */
+type CapDrafts = Readonly<Record<string, number>>;
 
 const VALUE_PROPS: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [
   { icon: 'flash-outline', text: 'Log a spend in seconds, by hand or from a receipt.' },
@@ -292,21 +296,25 @@ function CategoryCapRow({
   );
 }
 
-function BudgetsStep({ onNext }: { onNext: () => void }) {
+function BudgetsStep({
+  draftsMinor,
+  onChangeCap,
+  onNext,
+}: {
+  draftsMinor: CapDrafts;
+  onChangeCap: (categoryId: string, capMinor: number) => void;
+  onNext: () => void;
+}) {
   const { spacing } = useTheme();
   const { activeCategories, archive, unarchive } = useCategories();
   const { capFor, setCaps } = useBudgets();
   // The list as the step opened, so a category archived here stays to be undone.
   const [listed] = useState(activeCategories);
-  // Drafts until Continue: a half-typed cap is a tiny one, and saving it would set
-  // off the over-budget Alerts of someone replaying this with spend logged.
-  const [draftsMinor, setDraftsMinor] = useState<Record<string, number>>(() =>
-    Object.fromEntries(listed.map((c) => [c.id, capFor(c.id) ?? 0])),
-  );
+  const capMinorOf = (categoryId: string) => draftsMinor[categoryId] ?? capFor(categoryId) ?? 0;
 
   const save = () => {
     // Archived ones are left out, so each keeps the cap it had if it ever returns.
-    setCaps(Object.fromEntries(activeCategories.map((c) => [c.id, draftsMinor[c.id] ?? 0])));
+    setCaps(Object.fromEntries(activeCategories.map((c) => [c.id, capMinorOf(c.id)])));
     onNext();
   };
 
@@ -322,13 +330,11 @@ function BudgetsStep({ onNext }: { onNext: () => void }) {
           <CategoryCapRow
             key={category.id}
             category={category}
-            capMinor={draftsMinor[category.id] ?? 0}
+            capMinor={capMinorOf(category.id)}
             archived={!activeCategories.some((c) => c.id === category.id)}
             // An expense needs a category to count against, so the last one stays.
             canArchive={activeCategories.length > 1}
-            onChangeCap={(capMinor) =>
-              setDraftsMinor((drafts) => ({ ...drafts, [category.id]: capMinor }))
-            }
+            onChangeCap={(capMinor) => onChangeCap(category.id, capMinor)}
             onArchive={() => archive(category.id)}
             onUndo={() => unarchive(category.id)}
           />
@@ -336,12 +342,6 @@ function BudgetsStep({ onNext }: { onNext: () => void }) {
       </View>
 
       <StepButton label="Continue" accessibilityLabel="Save budgets and continue" onPress={save} />
-      <StepButton
-        label="Skip"
-        accessibilityLabel="Skip budgets, changing no caps"
-        plain
-        onPress={onNext}
-      />
     </>
   );
 }
@@ -369,6 +369,10 @@ export default function OnboardingScreen() {
   // Read once: the payday step itself turns `onboarded` on.
   const [replaying] = useState(onboarded);
   const [step, setStep] = useState<Step>('welcome');
+  // Drafts until Continue: a half-typed cap is a tiny one, and saving it would set
+  // off the over-budget Alerts of someone replaying this with spend logged. Held
+  // here so going back to check the payday doesn't lose them.
+  const [draftsMinor, setDraftsMinor] = useState<CapDrafts>({});
 
   // To Home: under this screen when replaying, in place of it on a first run.
   const finish = () => router.dismissTo('/(tabs)');
@@ -378,31 +382,58 @@ export default function OnboardingScreen() {
     router.push('/quick-add');
   };
 
+  const leaveBudgets = () => {
+    setDraftsMinor({});
+    setStep('first-expense');
+  };
+
   const back = () => setStep(STEPS[STEPS.indexOf(step) - 1] ?? 'welcome');
 
   return (
     <GradientBackground>
       <SafeAreaView style={styles.fill}>
+        <View
+          style={[
+            styles.row,
+            styles.header,
+            { paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
+          ]}
+        >
+          <KiraWordmark size={32} />
+          <View style={[styles.row, { gap: spacing.sm }]}>
+            {/* Up here so it stays in reach however long the category list is. */}
+            {step === 'budgets' && (
+              <PillButton
+                label="Skip"
+                accessibilityLabel="Skip budgets, changing no caps"
+                onPress={leaveBudgets}
+              />
+            )}
+            {step !== 'welcome' && (
+              <RoundButton icon="chevron-back" label="Back" onPress={back} />
+            )}
+            {replaying && <RoundButton icon="close" label="Close" onPress={finish} />}
+          </View>
+        </View>
+
         {/* Keyed by step so each one opens scrolled to its top. */}
         <ScrollView
           key={step}
-          contentContainerStyle={{ padding: spacing.xl }}
+          contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          <View style={[styles.row, styles.header]}>
-            <KiraWordmark size={32} />
-            <View style={[styles.row, { gap: spacing.sm }]}>
-              {step !== 'welcome' && (
-                <RoundButton icon="chevron-back" label="Back" onPress={back} />
-              )}
-              {replaying && <RoundButton icon="close" label="Close" onPress={finish} />}
-            </View>
-          </View>
-
           {step === 'welcome' && <WelcomeStep onNext={() => setStep('payday')} />}
           {step === 'payday' && <PaydayStep onNext={() => setStep('budgets')} />}
-          {step === 'budgets' && <BudgetsStep onNext={() => setStep('first-expense')} />}
+          {step === 'budgets' && (
+            <BudgetsStep
+              draftsMinor={draftsMinor}
+              onChangeCap={(categoryId, capMinor) =>
+                setDraftsMinor((drafts) => ({ ...drafts, [categoryId]: capMinor }))
+              }
+              onNext={leaveBudgets}
+            />
+          )}
           {step === 'first-expense' && <FirstExpenseStep onLog={logExpense} onSkip={finish} />}
         </ScrollView>
       </SafeAreaView>

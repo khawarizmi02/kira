@@ -1,5 +1,5 @@
-// A small pill button for an action inside a card: filled for the main one, plain
-// for the rest, red where it removes something.
+// A small pill button for an action inside a card or a screen header: filled for the
+// main one, plain for the rest, red where it removes something.
 
 import React from 'react';
 import { Pressable, Text } from 'react-native';
