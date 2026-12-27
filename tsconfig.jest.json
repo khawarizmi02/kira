@@ -10,5 +10,5 @@
     "types": ["jest", "node"],
     "isolatedModules": true
   },
-  "include": ["src/core/**/*.ts", "src/ocr/**/*.ts", "scripts/**/*.ts"]
+  "include": ["src/core/**/*.ts", "src/ocr/**/*.ts", "src/store/__tests__/**/*.ts", "scripts/**/*.ts"]
 }

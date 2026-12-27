@@ -25,6 +25,10 @@ core's tests green in CI.
   generated once and held in the platform secure keystore through
   `expo-secure-store` (iOS Keychain / Android Keystore). Local-first, on-device
   only — no cloud, no network, no bank integration in v1.
+  MMKV uses AES-128 and takes its key as a UTF-8 string, so the key is 16 random
+  7-bit characters: about 112 bits, not the full 128. Android backup is off
+  (`android.allowBackup: false`): the keystore key can't be restored, so a
+  backed-up store would be unreadable anyway.
 - **Version baseline: Expo SDK 54** (React 19.1, React Native 0.81, expo-router 6,
   TypeScript 5.9, new architecture enabled). We track the current SDK because the
   **Expo Go** client only runs the latest SDK — pinning an older SDK means the
