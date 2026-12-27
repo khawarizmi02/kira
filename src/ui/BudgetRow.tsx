@@ -35,9 +35,10 @@ export function budgetTone(colors: Theme['colors'], percent: number): string {
  */
 export function BudgetBar({ percent }: { percent: number }) {
   const { colors, radius } = useTheme();
-  // The *width* clamps at full — a bar can't overflow its track — while every
-  // number printed around it still says what was really spent.
-  const filled = Math.min(percent, 100);
+  // The *width* clamps to the track — it can't overflow when over the cap, nor go
+  // below empty when refunds exceed purchases (ADR-0004) — while every number
+  // printed around it still says what was really spent.
+  const filled = Math.min(Math.max(percent, 0), 100);
   return (
     <View style={[styles.track, { backgroundColor: colors.border, borderRadius: radius.pill }]}>
       <View

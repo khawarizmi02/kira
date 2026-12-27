@@ -1,31 +1,40 @@
 // QuickAdd (T3) — reachable from the center ＋ button on any tab. Logs a manual
-// Expense, or hands over to Scan for one that is on a receipt (T9).
+// Expense, or hands over to Scan for one that is on a receipt (T9), or to Refund for
+// money that came back (T10).
 
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ExpenseForm } from '../src/ui/ExpenseForm';
 import { useTheme } from '../src/design/theme';
 
-function ScanReceiptButton({ onPress }: { onPress: () => void }) {
+/** Another way to log something, offered above the amount. */
+function AlternativeButton({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  onPress: () => void;
+}) {
   const { colors, radius, spacing, typography } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={[
-        styles.scan,
+        styles.alternative,
         {
           gap: spacing.xs,
-          marginBottom: spacing.md,
           paddingHorizontal: spacing.md,
           borderRadius: radius.pill,
           backgroundColor: colors.surface,
         },
       ]}
     >
-      <Ionicons name="scan-outline" size={16} color={colors.accent} />
+      <Ionicons name={icon} size={16} color={colors.accent} />
       <Text
         style={{
           fontFamily: typography.fontFamily.medium,
@@ -33,7 +42,7 @@ function ScanReceiptButton({ onPress }: { onPress: () => void }) {
           color: colors.accent,
         }}
       >
-        Scan receipt
+        {label}
       </Text>
     </Pressable>
   );
@@ -41,11 +50,25 @@ function ScanReceiptButton({ onPress }: { onPress: () => void }) {
 
 export default function QuickAddModal() {
   const router = useRouter();
+  const { spacing } = useTheme();
   return (
     <ExpenseForm
       source="manual"
-      // Replaced rather than stacked, so finishing a scan lands back on the tabs.
-      banner={<ScanReceiptButton onPress={() => router.replace('/scan')} />}
+      // Replaced rather than stacked, so finishing either lands back on the tabs.
+      banner={
+        <View style={[styles.alternatives, { gap: spacing.sm, marginBottom: spacing.md }]}>
+          <AlternativeButton
+            icon="scan-outline"
+            label="Scan receipt"
+            onPress={() => router.replace('/scan')}
+          />
+          <AlternativeButton
+            icon="arrow-undo-outline"
+            label="Log a refund"
+            onPress={() => router.replace('/refund')}
+          />
+        </View>
+      }
       onClose={() => router.back()}
       onSaved={() => router.back()}
     />
@@ -53,5 +76,6 @@ export default function QuickAddModal() {
 }
 
 const styles = StyleSheet.create({
-  scan: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', height: 36 },
+  alternatives: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  alternative: { flexDirection: 'row', alignItems: 'center', height: 36 },
 });

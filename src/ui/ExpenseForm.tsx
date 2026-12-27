@@ -1,6 +1,7 @@
-// The expense form every capture path ends in: keypad amount, category, optional
+// The form every logging path ends in: keypad amount, category, optional
 // merchant/note, and a date that may be back-dated. QuickAdd opens it empty (T3);
-// Scan opens it with what the receipt said, for the user to confirm (T9).
+// Scan opens it with what the receipt said, for the user to confirm (T9);
+// Refund reuses it without a merchant, since a Refund has none (T10).
 //
 // A recognised merchant pre-selects its category, tagged "auto"; picking another
 // one teaches Kira for next time (T8). Nothing is logged until Save is tapped.
@@ -16,7 +17,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { MAX_AMOUNT_MINOR, saveFeedback, type CaptureSource, type LocalDay } from '../core';
+import {
+  MAX_AMOUNT_MINOR,
+  saveFeedback,
+  type CaptureSource,
+  type Entry,
+  type LocalDay,
+} from '../core';
 import { GradientBackground } from './GradientBackground';
 import { DayPicker } from './DayPicker';
 import { RoundButton } from './RoundButton';
@@ -36,26 +43,37 @@ import { useRules } from '../store/ruleContext';
 /** The keypad, row-major. `00` is the shortcut for whole-ringgit amounts. */
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'backspace'] as const;
 
-export interface ExpenseFormProps {
-  /** How the Expense is being captured. */
-  source: CaptureSource;
+/** What Save logs — an Expense by default. */
+type LoggedKind =
+  | { kind?: 'expense'; /** How the Expense is being captured. */ source: CaptureSource }
+  // Refunds are only ever logged by hand, so they carry no capture source.
+  | { kind: 'refund'; source?: undefined };
+
+export type ExpenseFormProps = LoggedKind & {
   /** What a capture has already filled in; every field stays editable. */
   initial?: {
     readonly amountMinor?: number | null;
     readonly merchant?: string;
     readonly day?: LocalDay | null;
   };
-  /** Shown above the amount: where this Expense came from, or another way in. */
+  /** Shown above the amount: what is being logged, or another way in. */
   banner?: React.ReactNode;
   onClose: () => void;
-  /** Called once the Expense has been logged. */
+  /** Called once the entry has been logged. */
   onSaved: () => void;
-}
+};
 
-export function ExpenseForm({ source, initial, banner, onClose, onSaved }: ExpenseFormProps) {
+export function ExpenseForm({
+  kind = 'expense',
+  source,
+  initial,
+  banner,
+  onClose,
+  onSaved,
+}: ExpenseFormProps) {
   const { colors, typography, spacing, radius, elevation, categoryColor } = useTheme();
   const { activeCategories } = useCategories();
-  const { log, today } = useExpenses();
+  const { log, logRefund, today } = useExpenses();
   const { guess, learn } = useRules();
   const { viewAfter } = useBudgets();
   const { show } = useToast();
@@ -91,14 +109,19 @@ export function ExpenseForm({ source, initial, banner, onClose, onSaved }: Expen
     if (!canSave) {
       return;
     }
-    const expense = log({ amountMinor, categoryId, merchant, note, day, source });
-    learn(merchant, categoryId);
+    let entry: Entry;
+    if (kind === 'refund') {
+      entry = logRefund({ amountMinor, categoryId, note, day });
+    } else {
+      entry = log({ amountMinor, categoryId, merchant, note, day, source });
+      learn(merchant, categoryId);
+    }
     // The state the save *landed* on, not the one it started from: `viewAfter`
-    // counts the new expense that React hasn't re-rendered the providers with
+    // counts the new entry that React hasn't re-rendered the providers with
     // yet. The push notification for a crossing is the AlertProvider's job —
     // this is only the in-app half (spec story 52).
-    const feedback = saveFeedback(viewAfter(categoryId, [expense]));
-    show(formatSaveFeedback(feedback), toneFor(feedback));
+    const feedback = saveFeedback(viewAfter(categoryId, [entry]));
+    show(formatSaveFeedback(feedback, kind), toneFor(feedback));
     onSaved();
   };
 
@@ -239,25 +262,27 @@ export function ExpenseForm({ source, initial, banner, onClose, onSaved }: Expen
             })}
           </View>
 
-          <TextInput
-            value={merchant}
-            onChangeText={setMerchant}
-            placeholder="Merchant (optional)"
-            placeholderTextColor={colors.textMuted}
-            accessibilityLabel="Merchant"
-            style={[
-              styles.input,
-              {
-                marginTop: spacing.lg,
-                backgroundColor: colors.surface,
-                borderRadius: radius.md,
-                padding: spacing.md,
-                fontFamily: typography.fontFamily.regular,
-                fontSize: typography.size.body,
-                color: colors.textPrimary,
-              },
-            ]}
-          />
+          {kind === 'expense' && (
+            <TextInput
+              value={merchant}
+              onChangeText={setMerchant}
+              placeholder="Merchant (optional)"
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel="Merchant"
+              style={[
+                styles.input,
+                {
+                  marginTop: spacing.lg,
+                  backgroundColor: colors.surface,
+                  borderRadius: radius.md,
+                  padding: spacing.md,
+                  fontFamily: typography.fontFamily.regular,
+                  fontSize: typography.size.body,
+                  color: colors.textPrimary,
+                },
+              ]}
+            />
+          )}
           <TextInput
             value={note}
             onChangeText={setNote}
@@ -267,7 +292,7 @@ export function ExpenseForm({ source, initial, banner, onClose, onSaved }: Expen
             style={[
               styles.input,
               {
-                marginTop: spacing.sm,
+                marginTop: kind === 'expense' ? spacing.sm : spacing.lg,
                 backgroundColor: colors.surface,
                 borderRadius: radius.md,
                 padding: spacing.md,
@@ -306,7 +331,7 @@ export function ExpenseForm({ source, initial, banner, onClose, onSaved }: Expen
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Save expense"
+            accessibilityLabel={`Save ${kind}`}
             accessibilityState={{ disabled: !canSave }}
             disabled={!canSave}
             onPress={save}

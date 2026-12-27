@@ -68,6 +68,44 @@ export interface ExpenseInput {
 }
 
 /**
+ * Money that came back: a standalone dated credit to a category. See CONTEXT.md
+ * § Refund and ADR-0004.
+ *
+ * It counts in the Cycle its own `day` falls in and points at no Expense —
+ * nothing records which purchase it undoes.
+ */
+export interface Refund {
+  /** Tells a Refund from an Expense, which carries no `kind` (stored ones predate it). */
+  readonly kind: 'refund';
+  readonly id: string;
+  /**
+   * Amount returned in whole minor units (sen); always greater than zero. Only
+   * the totals subtract it.
+   */
+  readonly amountMinor: number;
+  /** The Category this credits. */
+  readonly categoryId: string;
+  /** Free-text note; empty when the user didn't add one. */
+  readonly note: string;
+  /** The device-local calendar day the money came back on. */
+  readonly day: LocalDay;
+}
+
+/** What a caller supplies to log a Refund. */
+export interface RefundInput {
+  readonly amountMinor: number;
+  readonly categoryId: string;
+  readonly day: LocalDay;
+  readonly note?: string;
+}
+
+/**
+ * Anything the user logs. See CONTEXT.md § Entry. Expenses and Refunds share one list because its order
+ * is capture order, which two separate lists could not reconstruct.
+ */
+export type Entry = Expense | Refund;
+
+/**
  * The recurring budget window: one global, payday-aligned span of days. See
  * CONTEXT.md § Cycle and ADR-0001.
  *

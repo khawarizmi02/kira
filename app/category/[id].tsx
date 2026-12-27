@@ -361,7 +361,7 @@ export default function CategoryDetailScreen() {
             >
               Entries this Cycle
             </Text>
-            {entries.length === 0 ? <EmptyExpenses /> : <ExpenseList expenses={entries} />}
+            {entries.length === 0 ? <EmptyExpenses /> : <ExpenseList entries={entries} />}
           </View>
         </ScrollView>
       </SafeAreaView>

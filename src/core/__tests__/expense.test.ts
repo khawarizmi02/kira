@@ -7,9 +7,9 @@ import {
   ExpenseError,
   addExpense,
   currentCycle,
-  expensesInCycleByCategory,
+  entriesInCycleByCategory,
   groupByDay,
-  recentExpenses,
+  recentEntries,
   spentOn,
   toLocalDay,
   type Expense,
@@ -144,7 +144,7 @@ describe('groupByDay', () => {
   it('lists a day’s expenses most-recently-logged first', () => {
     const [, older] = groupByDay(expenses);
 
-    expect(older?.expenses.map((e) => e.id)).toEqual(['e3', 'e1']);
+    expect(older?.entries.map((e) => e.id)).toEqual(['e3', 'e1']);
   });
 
   it('is empty for no expenses', () => {
@@ -158,7 +158,7 @@ describe('groupByDay', () => {
   });
 });
 
-describe('recentExpenses', () => {
+describe('recentEntries', () => {
   const ids = makeCounterIds('e');
   let expenses: Expense[] = [];
   expenses = addExpense(expenses, { ...BASE, day: '2026-07-20' }, ids);
@@ -166,24 +166,24 @@ describe('recentExpenses', () => {
   expenses = addExpense(expenses, { ...BASE, day: '2026-07-25' }, ids);
 
   it('returns the most recently logged first, regardless of their day', () => {
-    expect(recentExpenses(expenses, 3).map((e) => e.id)).toEqual(['e3', 'e2', 'e1']);
+    expect(recentEntries(expenses, 3).map((e) => e.id)).toEqual(['e3', 'e2', 'e1']);
   });
 
   it('caps the list at the requested limit', () => {
-    expect(recentExpenses(expenses, 2).map((e) => e.id)).toEqual(['e3', 'e2']);
+    expect(recentEntries(expenses, 2).map((e) => e.id)).toEqual(['e3', 'e2']);
   });
 
   it('returns everything when there are fewer than the limit', () => {
-    expect(recentExpenses(expenses, 10)).toHaveLength(3);
+    expect(recentEntries(expenses, 10)).toHaveLength(3);
   });
 
   it('returns nothing for a limit of zero or less', () => {
-    expect(recentExpenses(expenses, 0)).toEqual([]);
-    expect(recentExpenses(expenses, -1)).toEqual([]);
+    expect(recentEntries(expenses, 0)).toEqual([]);
+    expect(recentEntries(expenses, -1)).toEqual([]);
   });
 });
 
-describe('expensesInCycleByCategory', () => {
+describe('entriesInCycleByCategory', () => {
   const cycle = currentCycle(25, '2026-08-05'); // 25 Jul – 24 Aug.
   const ids = makeCounterIds('e');
   let expenses: Expense[] = [];
@@ -194,19 +194,19 @@ describe('expensesInCycleByCategory', () => {
   expenses = addExpense(expenses, { ...BASE, day: '2026-08-25' }, ids); // e5, after
 
   it('lists only that category’s expenses inside the Cycle', () => {
-    expect(expensesInCycleByCategory(expenses, cycle, 'cat-dining').map((e) => e.id)).toEqual([
+    expect(entriesInCycleByCategory(expenses, cycle, 'cat-dining').map((e) => e.id)).toEqual([
       'e3',
       'e2',
     ]);
   });
 
   it('lists them most recently logged first', () => {
-    const [first] = expensesInCycleByCategory(expenses, cycle, 'cat-dining');
+    const [first] = entriesInCycleByCategory(expenses, cycle, 'cat-dining');
     expect(first?.id).toBe('e3');
   });
 
   it('is empty for a category with nothing in the Cycle', () => {
-    expect(expensesInCycleByCategory(expenses, cycle, 'cat-bills')).toEqual([]);
+    expect(entriesInCycleByCategory(expenses, cycle, 'cat-bills')).toEqual([]);
   });
 });
 

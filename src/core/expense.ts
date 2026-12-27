@@ -1,30 +1,30 @@
-// Expense domain logic (T3).
+// Expense (T3) and Refund (T10) domain logic.
 //
-// Pure functions over an immutable `Expense[]`, in the same shape as the
+// Pure functions over an immutable `Entry[]`, in the same shape as the
 // Category module: each mutating function returns a new array and ids come from
 // an injected IdFactory.
 
 import { containsDay } from './cycle';
 import { compareDays, isValidDay, type LocalDay } from './day';
-import type { Cycle, Expense, ExpenseInput, IdFactory } from './types';
+import type { Cycle, Entry, Expense, ExpenseInput, IdFactory, Refund, RefundInput } from './types';
 
 export class ExpenseError extends Error {}
 
-/** One day's expenses and their total, as History renders them. */
+/** One day's entries and their total, as History renders them. */
 export interface DayGroup {
   readonly day: LocalDay;
-  /** Sum of the day's amounts, in minor units. */
+  /** Expenses less Refunds, in minor units; negative when more came back. */
   readonly total: number;
-  /** The day's expenses, most recently logged first. */
-  readonly expenses: readonly Expense[];
+  /** The day's entries, most recently logged first. */
+  readonly entries: readonly Entry[];
 }
 
 function validateAmount(amountMinor: number): number {
   if (!Number.isFinite(amountMinor) || !Number.isInteger(amountMinor)) {
     throw new ExpenseError(`Amount must be a whole number of minor units, got ${amountMinor}`);
   }
-  // An Expense is single-signed money out: zero is not a purchase, and money
-  // coming back is a Refund — its own dated record (see CONTEXT.md § Refund).
+  // Both kinds of Entry are single-signed: money coming back is a Refund, never a
+  // negative Expense (see CONTEXT.md § Refund).
   if (amountMinor <= 0) {
     throw new ExpenseError(`Amount must be greater than zero, got ${amountMinor}`);
   }
@@ -34,7 +34,7 @@ function validateAmount(amountMinor: number): number {
 function validateCategoryId(categoryId: string): string {
   const trimmed = categoryId.trim();
   if (trimmed.length === 0) {
-    throw new ExpenseError('Expense must belong to a category');
+    throw new ExpenseError('An entry must belong to a category');
   }
   return trimmed;
 }
@@ -54,11 +54,11 @@ function validateDay(day: string): LocalDay {
  * broken Streak self-heals, see ADR-0002). Refusing *future* days is a UI
  * concern; the core has no clock to compare against.
  */
-export function addExpense(
-  expenses: readonly Expense[],
+export function addExpense<E extends Entry>(
+  entries: readonly E[],
   input: ExpenseInput,
   makeId: IdFactory,
-): Expense[] {
+): (E | Expense)[] {
   const expense: Expense = {
     id: makeId(),
     amountMinor: validateAmount(input.amountMinor),
@@ -68,12 +68,54 @@ export function addExpense(
     day: validateDay(input.day),
     source: input.source ?? 'manual',
   };
-  return [...expenses, expense];
+  return [...entries, expense];
+}
+
+/**
+ * Log a refund. Returns a new list with it appended; every Expense already in the
+ * list is left exactly as it was (ADR-0004).
+ */
+export function addRefund(
+  entries: readonly Entry[],
+  input: RefundInput,
+  makeId: IdFactory,
+): Entry[] {
+  const refund: Refund = {
+    kind: 'refund',
+    id: makeId(),
+    amountMinor: validateAmount(input.amountMinor),
+    categoryId: validateCategoryId(input.categoryId),
+    note: input.note?.trim() ?? '',
+    day: validateDay(input.day),
+  };
+  return [...entries, refund];
+}
+
+/** Whether an entry is money that came back rather than money spent. */
+export function isRefund(entry: Entry): entry is Refund {
+  return 'kind' in entry;
+}
+
+/**
+ * What an entry adds to spend, in minor units: negative for a Refund. The one
+ * place a Refund's sign is applied, so a row and its total can't disagree.
+ */
+export function spendOf(entry: Entry): number {
+  return isRefund(entry) ? -entry.amountMinor : entry.amountMinor;
+}
+
+/**
+ * What a set of entries comes to, in minor units: Expenses less Refunds.
+ * Deliberately unclamped — a total goes negative when more came back than went
+ * out (ADR-0004).
+ */
+function totalOf(entries: readonly Entry[]): number {
+  return entries.reduce((total, e) => total + spendOf(e), 0);
 }
 
 /** Total spent on one day, in minor units. Home's "spent today". */
-export function spentOn(expenses: readonly Expense[], day: LocalDay): number {
-  return expenses.reduce((total, e) => (e.day === day ? total + e.amountMinor : total), 0);
+export function spentOn(entries: readonly Entry[], day: LocalDay): number {
+  return totalOf(entries.filter((e) => e.day === day));
 }
 
 /**
@@ -83,11 +125,8 @@ export function spentOn(expenses: readonly Expense[], day: LocalDay): number {
  * Cycle-scoped, never calendar-month-scoped: the window comes from the user's
  * payday (see ADR-0001), so this is the only spend total the dashboard shows.
  */
-export function spentInCycle(expenses: readonly Expense[], cycle: Cycle): number {
-  return expenses.reduce(
-    (total, e) => (containsDay(cycle, e.day) ? total + e.amountMinor : total),
-    0,
-  );
+export function spentInCycle(entries: readonly Entry[], cycle: Cycle): number {
+  return totalOf(entries.filter((e) => containsDay(cycle, e.day)));
 }
 
 /**
@@ -95,65 +134,63 @@ export function spentInCycle(expenses: readonly Expense[], cycle: Cycle): number
  * every Budget bar, percent and category total is measured from.
  */
 export function spentInCycleByCategory(
-  expenses: readonly Expense[],
+  entries: readonly Entry[],
   cycle: Cycle,
   categoryId: string,
 ): number {
-  return expenses.reduce(
-    (total, e) =>
-      e.categoryId === categoryId && containsDay(cycle, e.day) ? total + e.amountMinor : total,
-    0,
+  return totalOf(
+    entries.filter((e) => e.categoryId === categoryId && containsDay(cycle, e.day)),
   );
 }
 
 /**
- * One category's expenses inside a Cycle, most recently logged first — the
- * entries the category detail overlay lists.
+ * One category's entries inside a Cycle, most recently logged first — the
+ * list the category detail overlay shows.
  */
-export function expensesInCycleByCategory(
-  expenses: readonly Expense[],
+export function entriesInCycleByCategory(
+  entries: readonly Entry[],
   cycle: Cycle,
   categoryId: string,
-): Expense[] {
-  return expenses
+): Entry[] {
+  return entries
     .filter((e) => e.categoryId === categoryId && containsDay(cycle, e.day))
     .reverse();
 }
 
 /**
- * Group expenses into days with per-day totals, newest day first — History's
+ * Group entries into days with per-day totals, newest day first — History's
  * shape. Days are ordered by calendar date rather than capture order so a
- * back-dated expense lands in its own day rather than at the top of the list.
+ * back-dated entry lands in its own day rather than at the top of the list.
  */
-export function groupByDay(expenses: readonly Expense[]): DayGroup[] {
-  const byDay = new Map<LocalDay, Expense[]>();
-  for (const expense of expenses) {
-    const existing = byDay.get(expense.day);
+export function groupByDay(entries: readonly Entry[]): DayGroup[] {
+  const byDay = new Map<LocalDay, Entry[]>();
+  for (const entry of entries) {
+    const existing = byDay.get(entry.day);
     if (existing) {
       // Unshift so each day reads most-recently-logged first.
-      existing.unshift(expense);
+      existing.unshift(entry);
     } else {
-      byDay.set(expense.day, [expense]);
+      byDay.set(entry.day, [entry]);
     }
   }
 
   return [...byDay.entries()]
     .sort(([a], [b]) => compareDays(b, a))
-    .map(([day, dayExpenses]) => ({
+    .map(([day, dayEntries]) => ({
       day,
-      total: dayExpenses.reduce((sum, e) => sum + e.amountMinor, 0),
-      expenses: dayExpenses,
+      total: totalOf(dayEntries),
+      entries: dayEntries,
     }));
 }
 
 /**
- * The most recently logged expenses, newest first — Home's "recent" list. This
- * is capture order, not date order: an expense back-dated to last week was still
+ * The most recently logged entries, newest first — Home's "recent" list. This
+ * is capture order, not date order: an entry back-dated to last week was still
  * the last thing the user logged.
  */
-export function recentExpenses(expenses: readonly Expense[], limit: number): Expense[] {
+export function recentEntries(entries: readonly Entry[], limit: number): Entry[] {
   if (limit <= 0) {
     return [];
   }
-  return expenses.slice(-limit).reverse();
+  return entries.slice(-limit).reverse();
 }

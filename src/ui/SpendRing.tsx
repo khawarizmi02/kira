@@ -2,8 +2,9 @@
 // caps, with the amount spent in the middle.
 //
 // Drawn as an SVG arc rather than a chart library so it inherits the theme's
-// colors and adds no dependency. The sweep clamps at a full circle — a ring
-// can't wind past itself — but the number and percent beneath it never do.
+// colors and adds no dependency. The sweep clamps between empty and a full
+// circle — a ring can't wind past itself or backwards — but the number and
+// percent beneath it never do.
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
