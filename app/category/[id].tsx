@@ -3,8 +3,8 @@
 // entries for the Cycle.
 //
 // Presented as a modal over whichever screen opened it (Home or Insights), so a
-// user checking a category never loses their place. It is the one screen where a
-// cap is set, changed or cleared.
+// user checking a category never loses their place. Outside onboarding, it is
+// the one screen where a cap is set, changed or cleared.
 
 import React, { useState } from 'react';
 import {

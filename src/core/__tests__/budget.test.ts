@@ -14,6 +14,7 @@ import {
   safePerDay,
   seedDefaultCategories,
   setCap,
+  setCaps,
   spentInCycleByCategory,
   topBudgets,
   type Budget,
@@ -95,6 +96,32 @@ describe('setting, changing and clearing a cap', () => {
 
   it('rejects a cap with no category', () => {
     expect(() => setCap([], '  ', 20_000)).toThrow(BudgetError);
+  });
+});
+
+describe('setting several caps at once', () => {
+  const before = setCap(setCap([], groceries.id, 50_000), dining.id, 20_000);
+
+  it('sets, changes and clears in one go, reading zero as no cap', () => {
+    const after = setCaps(before, {
+      [groceries.id]: 0,
+      [dining.id]: 35_000,
+      [transport.id]: 10_000,
+    });
+    expect(after).toEqual([
+      { categoryId: dining.id, capMinor: 35_000 },
+      { categoryId: transport.id, capMinor: 10_000 },
+    ]);
+  });
+
+  it('keeps the caps of categories it was not given', () => {
+    expect(setCaps(before, { [transport.id]: 0 })).toEqual(before);
+    expect(setCaps(before, {})).toEqual(before);
+  });
+
+  it('rejects an invalid cap and leaves the input alone', () => {
+    expect(() => setCaps(before, { [dining.id]: -1 })).toThrow(BudgetError);
+    expect(findBudget(before, dining.id)?.capMinor).toBe(20_000);
   });
 });
 

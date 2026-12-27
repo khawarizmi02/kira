@@ -23,6 +23,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AppState } from 'react-native';
 import { announcements, dueAlerts, recordAlerts, type AlertRecord } from '../core';
 import { AlertRepository } from '../store/alertRepository';
 import { useBudgets } from '../store/budgetContext';
@@ -82,13 +83,23 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    void readNotificationPermission().then((granted) => {
-      if (!cancelled) {
-        setNotificationsEnabled(granted);
+    const sync = () =>
+      void readNotificationPermission().then((granted) => {
+        if (!cancelled) {
+          setNotificationsEnabled(granted);
+        }
+      });
+    sync();
+    // Again on every return to the app, which is how a user comes back from changing
+    // it in the device settings.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        sync();
       }
     });
     return () => {
       cancelled = true;
+      subscription.remove();
     };
   }, []);
 

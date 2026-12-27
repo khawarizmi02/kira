@@ -29,6 +29,14 @@ function closesDay(entry: Entry): boolean {
   return !isRefund(entry);
 }
 
+/** Every closed day. */
+function closedDays(
+  entries: readonly Entry[],
+  noSpendDays: readonly LocalDay[],
+): ReadonlySet<LocalDay> {
+  return new Set([...noSpendDays, ...entries.filter(closesDay).map((e) => e.day)]);
+}
+
 /** What closed `day`, or `undefined` while it is open. */
 export function dayClosure(
   entries: readonly Entry[],
@@ -73,12 +81,7 @@ export function streakOn(
   noSpendDays: readonly LocalDay[],
   today: LocalDay,
 ): Streak {
-  const closed = new Set(noSpendDays);
-  for (const entry of entries) {
-    if (closesDay(entry)) {
-      closed.add(entry.day);
-    }
-  }
+  const closed = closedDays(entries, noSpendDays);
 
   let days = 0;
   let day = closed.has(today) ? today : addDays(today, -1);
@@ -87,4 +90,32 @@ export function streakOn(
     day = addDays(day, -1);
   }
   return { days, todayClosure: dayClosure(entries, noSpendDays, today) };
+}
+
+/** The length of every unbroken run of closed days, past and present. */
+export function streakLengths(
+  entries: readonly Entry[],
+  noSpendDays: readonly LocalDay[],
+): number[] {
+  const closed = closedDays(entries, noSpendDays);
+  const lengths: number[] = [];
+  for (const first of closed) {
+    if (closed.has(addDays(first, -1))) {
+      continue;
+    }
+    let length = 1;
+    while (closed.has(addDays(first, length))) {
+      length += 1;
+    }
+    lengths.push(length);
+  }
+  return lengths;
+}
+
+/** The best run there has been. Derived like the Streak, so backfilling can grow it. */
+export function longestStreak(
+  entries: readonly Entry[],
+  noSpendDays: readonly LocalDay[],
+): number {
+  return Math.max(0, ...streakLengths(entries, noSpendDays));
 }

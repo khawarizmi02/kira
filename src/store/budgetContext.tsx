@@ -22,6 +22,7 @@ import {
   findBudget,
   forecasts as coreForecasts,
   setCap as coreSetCap,
+  setCaps as coreSetCaps,
   topBudgets,
   type Budget,
   type BudgetSummary,
@@ -69,6 +70,12 @@ interface BudgetContextValue {
   capFor: (categoryId: string) => number | null;
   /** Set or change a category's cap. */
   setCap: (categoryId: string, capMinor: number) => void;
+  /**
+   * Set several caps in one save, keyed by category id; zero clears one. Calling
+   * `setCap` in a loop would keep only the last, each call starting from the caps
+   * as last rendered.
+   */
+  setCaps: (capsMinor: Readonly<Record<string, number>>) => void;
   /** Remove a category's cap, returning it to tracked-only. */
   clearCap: (categoryId: string) => void;
 }
@@ -123,6 +130,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         pick(categoryBudgets(categories, budgets, [...entries, ...extra], cycle), categoryId),
       capFor: (categoryId) => findBudget(budgets, categoryId)?.capMinor ?? null,
       setCap: (categoryId, capMinor) => commit(coreSetCap(budgets, categoryId, capMinor)),
+      setCaps: (capsMinor) => commit(coreSetCaps(budgets, capsMinor)),
       clearCap: (categoryId) => commit(coreClearCap(budgets, categoryId)),
     };
   }, [budgets, categories, entries, cycle, today, ready]);

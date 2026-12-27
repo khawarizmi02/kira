@@ -1,6 +1,6 @@
 // React binding for app settings and the current Cycle (T4).
 //
-// The Cycle is *derived*, never stored: this provider keeps the user's payday
+// The current Cycle is *derived*, never stored: this provider keeps the user's payday
 // and recomputes the boundaries against today's date, so a Cycle rolls over on
 // its own when the day turns (see `useToday`). All boundary logic stays in
 // `core`; this is a thin adapter.
@@ -28,7 +28,7 @@ interface SettingsContextValue {
   ready: boolean;
   /** The user's payday, 1–31. */
   cycleStartDay: number;
-  /** False until onboarding has captured a payday. */
+  /** False until onboarding has captured a payday, and again after signing out. */
   onboarded: boolean;
   /** The Cycle today falls in, recomputed from the payday. */
   cycle: Cycle;
@@ -40,6 +40,10 @@ interface SettingsContextValue {
   completeOnboarding: (cycleStartDay: number) => void;
   /** Change the payday later; the current Cycle re-derives immediately. */
   setCycleStartDay: (cycleStartDay: number) => void;
+  /**
+   * Return to onboarding. There is no account to leave, so nothing is erased.
+   */
+  signOut: () => void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -93,6 +97,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         }
         commit({ ...settings, cycleStartDay });
       },
+      signOut: () => commit({ ...settings, onboarded: false }),
     };
   }, [ready, settings, today]);
 

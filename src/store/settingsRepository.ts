@@ -1,8 +1,8 @@
 // Persistence adapter for app settings (T4).
 //
 // Thin like the entity repositories: it serializes plain data to/from the
-// encrypted store. The only Cycle fact worth persisting is the user's chosen
-// start day — boundaries are always recomputed from it (see ADR-0001).
+// encrypted store. The only Cycle fact kept here is the user's chosen start
+// day — the current Cycle is always recomputed from it (see ADR-0001).
 
 import { DEFAULT_CYCLE_START_DAY, isValidCycleStartDay } from '../core';
 import type { EncryptedStore } from './encryptedStore';
@@ -12,7 +12,7 @@ const SETTINGS_KEY = 'settings.app';
 export interface Settings {
   /** The user's payday, 1–31; the anchor for every Cycle boundary. */
   readonly cycleStartDay: number;
-  /** True once the user has been through onboarding and picked their payday. */
+  /** True once the user has picked their payday in onboarding, until they sign out. */
   readonly onboarded: boolean;
 }
 
