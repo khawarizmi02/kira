@@ -15,6 +15,7 @@ import {
   type LocalDay,
   type SaveFeedback,
 } from '../core';
+import type { ReceiptDraft } from '../ocr/readReceipt';
 
 /** Kira's currency symbol. v1 is ringgit-only. */
 export const CURRENCY_SYMBOL = 'RM';
@@ -213,6 +214,23 @@ export function formatAlertNotification(alert: Alert): { title: string; body: st
     title: `${alert.category.name} at ${formatPercent(alert.percent)}`,
     body: `${spendOfCap}. ${formatMoney(alert.capMinor - alert.spentMinor)} left this Cycle.`,
   };
+}
+
+/** What to check on a scanned receipt before saving — above all, what couldn't be read (T9). */
+export function formatDraftCheck({ amountMinor, merchant, day }: ReceiptDraft): string {
+  const missing = [
+    amountMinor === null ? 'amount' : null,
+    merchant === '' ? 'merchant' : null,
+    // The form falls back to today, which would otherwise pass for a reading.
+    day === null ? 'date' : null,
+  ].filter((field) => field !== null);
+  if (missing.length === 0) {
+    return 'Check these against the receipt, then save.';
+  }
+  if (missing.length === 3) {
+    return 'Couldn’t read this receipt. Fill it in by hand.';
+  }
+  return `Couldn’t read the ${missing.join(' or ')}. Check before saving.`;
 }
 
 /**

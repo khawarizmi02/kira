@@ -69,6 +69,9 @@ function RootStack() {
           name="quick-add"
           options={{ presentation: 'modal' }}
         />
+        {/* A plain screen, not a modal: on iOS a modal would cover the toast that
+            each receipt in a batch is saved with. */}
+        <Stack.Screen name="scan" />
         {/* Category detail is an overlay over whichever screen opened it, so a
             user checking a budget doesn't lose their place. */}
         <Stack.Screen
