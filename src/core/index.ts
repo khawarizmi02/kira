@@ -84,6 +84,10 @@ export {
   saveFeedback,
 } from './alert';
 
+export type { DayClosure, Streak } from './streak';
+
+export { StreakError, dayClosure, markNoSpend, streakOn } from './streak';
+
 export {
   DEFAULT_CYCLE_START_DAY,
   CycleError,
@@ -101,4 +105,4 @@ export { toLocalDay, fromLocalDay, addDays } from './day';
 export { MAX_AMOUNT_MINOR, MINOR_UNITS_PER_MAJOR } from './money';
 
 /** Semantic version of the core public API. */
-export const CORE_VERSION = '0.8.0';
+export const CORE_VERSION = '0.9.0';

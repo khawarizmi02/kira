@@ -1,6 +1,6 @@
 // QuickAdd (T3) — reachable from the center ＋ button on any tab. Logs a manual
-// Expense, or hands over to Scan for one that is on a receipt (T9), or to Refund for
-// money that came back (T10).
+// Expense, or hands over to Scan for one that is on a receipt (T9), to Refund for
+// money that came back (T10), or to No-Spend Day for nothing spent at all (T11).
 
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -54,7 +54,7 @@ export default function QuickAddModal() {
   return (
     <ExpenseForm
       source="manual"
-      // Replaced rather than stacked, so finishing either lands back on the tabs.
+      // Replaced rather than stacked, so finishing any of them lands back on the tabs.
       banner={
         <View style={[styles.alternatives, { gap: spacing.sm, marginBottom: spacing.md }]}>
           <AlternativeButton
@@ -66,6 +66,11 @@ export default function QuickAddModal() {
             icon="arrow-undo-outline"
             label="Log a refund"
             onPress={() => router.replace('/refund')}
+          />
+          <AlternativeButton
+            icon="sparkles-outline"
+            label="No-Spend Day"
+            onPress={() => router.replace('/no-spend')}
           />
         </View>
       }

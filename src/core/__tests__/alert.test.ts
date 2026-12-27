@@ -279,3 +279,32 @@ describe('post-save feedback', () => {
     expect(dueThresholds(spent)).toEqual([80]);
   });
 });
+
+describe('saveFeedback when the save moved the streak', () => {
+  const viewOf = (amountMinor: number) =>
+    views(log([], dining, amountMinor)).find((v) => v.category.id === dining.id);
+  const open = { days: 3, todayClosure: undefined };
+  const closed = { days: 4, todayClosure: 'expense' } as const;
+
+  it('reports the streak the save extended', () => {
+    expect(saveFeedback(viewOf(1_000), { before: open, after: closed })).toEqual({
+      kind: 'streak-extended',
+      days: 4,
+    });
+  });
+
+  it('reports it for a tracked-only category too', () => {
+    expect(saveFeedback(undefined, { before: open, after: closed }).kind).toBe('streak-extended');
+  });
+
+  it('says nothing of the streak when the day was already closed', () => {
+    expect(saveFeedback(viewOf(1_000), { before: closed, after: closed }).kind).toBe('on-track');
+  });
+
+  it.each([
+    [16_000, 'at-threshold'],
+    [20_000, 'over-budget'],
+  ])('lets a cap warning at %i sen outrank the streak', (amountMinor, kind) => {
+    expect(saveFeedback(viewOf(amountMinor), { before: open, after: closed }).kind).toBe(kind);
+  });
+});

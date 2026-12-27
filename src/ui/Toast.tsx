@@ -5,8 +5,8 @@
 // save is the one the user just made, and a backlog of stale confirmations
 // would be noise.
 //
-// The *words* come from `formatSaveFeedback`; the tone comes from the same
-// thresholds the Alerts use. This component only shows what it is handed.
+// For a save, the *words* come from `formatSaveFeedback` and the tone from
+// `toneFor`. This component only shows what it is handed.
 
 import React, {
   createContext,
@@ -22,8 +22,8 @@ import { Ionicons } from '@expo/vector-icons';
 import type { SaveFeedback } from '../core';
 import { useTheme, type Theme } from '../design/theme';
 
-/** How a toast reads: an acknowledgement, a warning, or a limit passed. */
-export type ToastTone = 'neutral' | 'warning' | 'danger';
+/** How a toast reads: an acknowledgement, a win, a warning, or a limit passed. */
+export type ToastTone = 'neutral' | 'celebration' | 'warning' | 'danger';
 
 /** The theme colors that are a single value — the gradients aren't tints. */
 type SolidColor = {
@@ -39,6 +39,7 @@ const TONES: Record<
   { icon: React.ComponentProps<typeof Ionicons>['name']; color: SolidColor }
 > = {
   neutral: { icon: 'checkmark-circle', color: 'success' },
+  celebration: { icon: 'sparkles', color: 'accent' },
   warning: { icon: 'alert-circle', color: 'warning' },
   danger: { icon: 'warning', color: 'danger' },
 };
@@ -50,6 +51,8 @@ export function toneFor(feedback: SaveFeedback): ToastTone {
       return 'danger';
     case 'at-threshold':
       return 'warning';
+    case 'streak-extended':
+      return 'celebration';
     default:
       return 'neutral';
   }

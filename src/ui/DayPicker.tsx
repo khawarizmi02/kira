@@ -1,4 +1,4 @@
-// Calendar day picker for back-dating an expense.
+// Calendar day picker for back-dating an expense or No-Spend Day.
 //
 // Hand-rolled rather than a native date-picker module so it renders identically
 // on both platforms and inside Expo Go (see ADR-0005), and so the "no future

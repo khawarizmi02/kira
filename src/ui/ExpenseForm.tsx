@@ -35,6 +35,7 @@ import { useBudgets } from '../store/budgetContext';
 import { useCategories } from '../store/categoryContext';
 import { useExpenses } from '../store/expenseContext';
 import { useRules } from '../store/ruleContext';
+import { useStreak } from '../store/streakContext';
 
 // Keypad digits accumulate as minor units up to the shared MAX_AMOUNT_MINOR
 // ceiling (RM 99,999.99). Capping input beats validating it after the fact: the
@@ -76,6 +77,7 @@ export function ExpenseForm({
   const { log, logRefund, today } = useExpenses();
   const { guess, learn } = useRules();
   const { viewAfter } = useBudgets();
+  const { streak, streakAfter } = useStreak();
   const { show } = useToast();
 
   const [amountMinor, setAmountMinor] = useState(initial?.amountMinor ?? 0);
@@ -117,10 +119,13 @@ export function ExpenseForm({
       learn(merchant, categoryId);
     }
     // The state the save *landed* on, not the one it started from: `viewAfter`
-    // counts the new entry that React hasn't re-rendered the providers with
-    // yet. The push notification for a crossing is the AlertProvider's job —
+    // and `streakAfter` count the new entry that React hasn't re-rendered the
+    // providers with yet. The push notification for a crossing is the AlertProvider's job —
     // this is only the in-app half (spec story 52).
-    const feedback = saveFeedback(viewAfter(categoryId, [entry]));
+    const feedback = saveFeedback(viewAfter(categoryId, [entry]), {
+      before: streak,
+      after: streakAfter(entry),
+    });
     show(formatSaveFeedback(feedback, kind), toneFor(feedback));
     onSaved();
   };

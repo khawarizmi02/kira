@@ -15,7 +15,8 @@ React Native (Expo) + TypeScript — see [ADR-0005](docs/adr/0005-react-native-e
   [ADR-0007](docs/adr/0007-on-device-ocr-behind-an-adapter.md).
 - **`src/ui/`** — shared presentational components.
 - **`app/`** — Expo Router screens: four-tab shell (Home · Insights · History ·
-  Profile) + center ＋ QuickAdd modal, which leads to Scan and Refund.
+  Profile) + center ＋ QuickAdd modal, which leads to Scan, Refund and
+  No-Spend Day.
 
 ## Develop
 
