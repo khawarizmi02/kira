@@ -7,6 +7,9 @@ const mockDevice = {
   files: new Map<string, { key: string; data: Map<string, unknown> }>(),
   fuse: Infinity,
   failOn: null as string | null,
+  /** False in Expo Go, which doesn't bundle the native side of MMKV. */
+  hasNitro: true,
+  fatalErrors: 0,
   step(name: string, arg = '') {
     if (this.fuse <= 0 || this.failOn === name || this.failOn === `${name} ${arg}`) {
       throw new Error(`native failure: ${name}`);
@@ -34,15 +37,30 @@ jest.mock('expo-crypto', () => ({
   getRandomBytes: (n: number) => new Uint8Array(require('crypto').randomBytes(n)),
 }));
 
-jest.mock('react-native-mmkv', () => ({
-  MMKV: class {
+jest.mock('react-native', () => ({
+  TurboModuleRegistry: {
+    get: (name: string) => (name === 'NitroModules' && mockDevice.hasNitro ? {} : null),
+  },
+}));
+
+jest.mock('react-native-mmkv', () => {
+  // Like MMKV 4: merely loading it without its native side throws. Metro reports
+  // that as a fatal error even inside a try/catch, so the app must not load it.
+  if (!mockDevice.hasNitro) {
+    mockDevice.fatalErrors += 1;
+    throw new Error('Failed to get NitroModules');
+  }
+  class MockMMKV {
     private readonly id: string;
     private readonly key: string;
     constructor({ id, encryptionKey }: { id: string; encryptionKey: string }) {
       mockDevice.step('mmkv.open');
       this.id = id;
-      // Like MMKV: only the first 16 UTF-8 bytes of the key count.
-      this.key = Buffer.from(encryptionKey, 'utf8').subarray(0, 16).toString('hex');
+      const bytes = Buffer.from(encryptionKey, 'utf8');
+      if (bytes.length > 16) {
+        throw new Error('`encryptionKey` cannot be longer than 16 bytes'); // MMKV 4's documented limit.
+      }
+      this.key = bytes.toString('hex');
       if (!mockDevice.files.has(id)) {
         mockDevice.files.set(id, { key: this.key, data: new Map() });
       }
@@ -66,14 +84,17 @@ jest.mock('react-native-mmkv', () => ({
     set(k: string, v: unknown) {
       this.data('mmkv.set').set(k, v);
     }
-    delete(k: string) {
-      this.data('mmkv.delete').delete(k);
+    remove(k: string) {
+      return this.data('mmkv.remove').delete(k);
     }
     clearAll() {
       this.data('mmkv.clearAll').clear();
     }
-  },
-}));
+  }
+  return {
+    createMMKV: (config: { id: string; encryptionKey: string }) => new MockMMKV(config),
+  };
+});
 
 const LEGACY_KEY_ID = 'kira.store.encryptionKey';
 const LEGACY_KEY = '0123456789abcdef'.repeat(4);
@@ -98,9 +119,30 @@ beforeEach(() => {
   mockDevice.files.clear();
   mockDevice.fuse = Infinity;
   mockDevice.failOn = null;
+  mockDevice.hasNitro = true;
+  mockDevice.fatalErrors = 0;
+});
+
+describe('hosts without the native store, such as Expo Go', () => {
+  it('fail to open in a way the app can catch, leaving no key behind', async () => {
+    mockDevice.hasNitro = false;
+    jest.resetModules();
+    const { EncryptedStore: Unavailable } =
+      require('../encryptedStore') as typeof import('../encryptedStore');
+    await expect(Unavailable.open()).rejects.toThrow();
+    expect(mockDevice.fatalErrors).toBe(0);
+    expect(mockDevice.keystore.size).toBe(0);
+  });
 });
 
 describe('new installs', () => {
+  it('forget an entry once it is deleted', async () => {
+    const store = await EncryptedStore.open();
+    store.write('settings', { payday: 1 });
+    store.delete('settings');
+    expect((await EncryptedStore.open()).read('settings')).toBeUndefined();
+  });
+
   it('encrypt with all 16 key bytes drawn from the full 7-bit range', async () => {
     const seen = new Set<number>();
     for (let i = 0; i < 300; i++) {

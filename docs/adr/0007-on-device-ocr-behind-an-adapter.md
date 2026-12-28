@@ -30,7 +30,8 @@ parses the recognized text itself.
 
 - Scan needs a dev build. In Expo Go recognition is unavailable, so the confirm step
   opens empty, to be filled in by hand.
-- ML Kit raises the iOS deployment target to 15.5, and the package bundles recognition
-  models for scripts Kira doesn't use, which adds to the app's size.
+- ML Kit needs iOS 15.5 or later, which Expo SDK 57's own minimum of 16.4 covers. The
+  package bundles recognition models for scripts Kira doesn't use, which adds to the
+  app's size.
 - A receipt can't be looked at again later. Keeping images would need encrypted file
   storage and a decision of its own.

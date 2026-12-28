@@ -29,8 +29,8 @@ core's tests green in CI.
   7-bit characters: about 112 bits, not the full 128. Android backup is off
   (`android.allowBackup: false`): the keystore key can't be restored, so a
   backed-up store would be unreadable anyway.
-- **Version baseline: Expo SDK 54** (React 19.1, React Native 0.81, expo-router 6,
-  TypeScript 5.9, new architecture enabled). We track the current SDK because the
+- **Version baseline: Expo SDK 57** (React 19.2, React Native 0.86, expo-router 57,
+  TypeScript 6.0; the new architecture is the only one). We track the current SDK because the
   **Expo Go** client only runs the latest SDK — pinning an older SDK means the
   app won't open in an up-to-date Expo Go without side-loading a matching client.
 
@@ -59,3 +59,9 @@ core's tests green in CI.
   categories (no crash, no persistence). Real encrypted persistence requires a
   dev build (`expo run:android` / `expo run:ios` or EAS). Expo Go remains a valid
   way to preview the UI shell; it is not the store's test surface.
+  MMKV 4 throws as soon as it is *loaded* there, and Metro treats that as fatal even
+  inside a try/catch, so the store checks for the native module before loading it.
+- **Reanimated and Worklets are declared, though Kira's own code doesn't import them.**
+  Gesture Handler loads Reanimated when it is present. expo-router
+  depends on a drawer package that requires them as peers; left undeclared, npm picks
+  versions too new for the SDK.

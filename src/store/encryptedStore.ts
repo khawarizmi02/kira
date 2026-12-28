@@ -8,10 +8,11 @@
 
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
-import { MMKV } from 'react-native-mmkv';
+import { TurboModuleRegistry } from 'react-native';
+import type { MMKV } from 'react-native-mmkv';
 
-// The first release passed MMKV a 64-character hex string. MMKV encrypts with
-// AES-128 and silently ignores everything past the key's 16th byte, so only 16
+// The first release passed MMKV a 64-character hex string. MMKV 3 encrypted with
+// AES-128 and silently ignored everything past the key's 16th byte, so only 16
 // hex characters (64 bits) counted. That key and its store are now only read,
 // to migrate installs that have them.
 const LEGACY_KEY_ID = 'kira.store.encryptionKey';
@@ -50,6 +51,23 @@ function fromHex(hex: string): string {
   return (hex.match(/../g) ?? []).map((h) => String.fromCharCode(parseInt(h, 16))).join('');
 }
 
+/**
+ * MMKV is built on Nitro, which throws as soon as it is loaded on a host without
+ * its native side, such as Expo Go. Metro reports that as fatal even inside a
+ * try/catch, so check first and load MMKV only when it is used.
+ */
+function assertMMKVAvailable(): void {
+  if (TurboModuleRegistry.get('NitroModules') === null) {
+    throw new Error('MMKV is not available on this host');
+  }
+}
+
+/** Only safe after `assertMMKVAvailable`; required inline so importing this file is. */
+function openMMKV(id: string, encryptionKey: string): MMKV {
+  const { createMMKV } = require('react-native-mmkv') as typeof import('react-native-mmkv');
+  return createMMKV({ id, encryptionKey });
+}
+
 async function readEncryptionKey(): Promise<string | null> {
   const hex = await SecureStore.getItemAsync(KEY_ID);
   return hex ? fromHex(hex) : null;
@@ -76,7 +94,8 @@ async function createEncryptionKey(): Promise<string> {
  * lose it; the marker would go with it and the legacy data be copied again.
  */
 async function openMigrated(id: string, legacyKey: string): Promise<MMKV> {
-  const openLegacy = () => new MMKV({ id, encryptionKey: legacyKey });
+  // Only these bytes ever counted, and MMKV 4 documents them as the most it takes.
+  const openLegacy = () => openMMKV(id, legacyKey.slice(0, KEY_LENGTH));
 
   // Fall back to the legacy store only where the migration is known not to have
   // finished. After that it is stale and due to be cleared, so a failure to read
@@ -90,7 +109,7 @@ async function openMigrated(id: string, legacyKey: string): Promise<MMKV> {
     }
   }
 
-  const store = new MMKV({ id: currentId(id), encryptionKey: key });
+  const store = openMMKV(currentId(id), key);
   if (!store.contains(MIGRATED_MARKER)) {
     const legacy = openLegacy();
     try {
@@ -134,14 +153,18 @@ function currentId(id: string): string {
 export class EncryptedStore {
   private constructor(private readonly mmkv: MMKV) {}
 
-  /** Open (or create) the encrypted store. Call once at app start. */
+  /**
+   * Open (or create) the encrypted store. Call once at app start. Rejects where
+   * MMKV isn't available, such as Expo Go.
+   */
   static async open(id = 'kira.default'): Promise<EncryptedStore> {
+    assertMMKVAvailable();
     const legacyKey = await SecureStore.getItemAsync(LEGACY_KEY_ID);
     if (legacyKey) {
       return new EncryptedStore(await openMigrated(id, legacyKey));
     }
     const encryptionKey = (await readEncryptionKey()) ?? (await createEncryptionKey());
-    return new EncryptedStore(new MMKV({ id: currentId(id), encryptionKey }));
+    return new EncryptedStore(openMMKV(currentId(id), encryptionKey));
   }
 
   read<T>(key: string): T | undefined {
@@ -154,6 +177,6 @@ export class EncryptedStore {
   }
 
   delete(key: string): void {
-    this.mmkv.delete(key);
+    this.mmkv.remove(key);
   }
 }
